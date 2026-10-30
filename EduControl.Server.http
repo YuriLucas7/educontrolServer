@@ -1,0 +1,37 @@
+@host = http://localhost:5081
+
+### Saúde
+GET {{host}}/health
+
+### Login como direção
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "diretora@email.com.br",
+  "password": "12345678"
+}
+
+### Sessão atual
+GET {{host}}/api/auth/session
+
+### Turmas
+GET {{host}}/api/classes
+
+### Alunos
+GET {{host}}/api/students
+
+### Atividades
+GET {{host}}/api/activities
+
+### Notas e faltas
+GET {{host}}/api/grade-entries
+
+### Recuperações
+GET {{host}}/api/recoveries
+
+### Notificações
+GET {{host}}/api/notifications
+
+### Logout
+POST {{host}}/api/auth/logout
