@@ -7,6 +7,7 @@ public sealed class SchemaInitializer(NpgsqlDataSource dataSource)
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         await using var command = dataSource.CreateCommand(SchemaSql);
+
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 

@@ -15,20 +15,30 @@ public sealed class AlunoRepository(Database database)
     {
         var sql = SelectSql + (turmas is null ? "" : " WHERE a.turma_id = ANY(@turmas)") + " ORDER BY a.nome;";
         var result = new List<Aluno>();
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
+
         if (turmas is not null) command.Parameters.AddWithValue("turmas", turmas.ToArray());
+
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
         while (await reader.ReadAsync(cancellationToken)) result.Add(Map(reader));
+
         return result;
     }
 
     public async Task<Aluno?> Obter(Guid id, CancellationToken cancellationToken = default)
     {
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(SelectSql + " WHERE a.id=@id;", connection);
+
         command.Parameters.AddWithValue("id", id);
+
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
         return await reader.ReadAsync(cancellationToken) ? Map(reader) : null;
     }
 
@@ -38,10 +48,14 @@ public sealed class AlunoRepository(Database database)
             INSERT INTO alunos(id,nome,email,turma_id,data_nascimento,sexo,cor)
             VALUES(@id,@nome,@email,@turma,@nascimento,@sexo,@cor);
             """;
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
         Bind(command, aluno);
+
         await command.ExecuteNonQueryAsync(cancellationToken);
+
         return aluno.Id;
     }
 
@@ -51,27 +65,36 @@ public sealed class AlunoRepository(Database database)
             UPDATE alunos SET nome=@nome,email=@email,turma_id=@turma,
                 data_nascimento=@nascimento,sexo=@sexo,cor=@cor WHERE id=@id;
             """;
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
         Bind(command, aluno);
+
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 
     public async Task<bool> Excluir(Guid id, CancellationToken cancellationToken = default)
     {
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand("DELETE FROM alunos WHERE id=@id;", connection);
+
         command.Parameters.AddWithValue("id", id);
+
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 
     public async Task<bool> EmailExiste(string email, Guid? ignorarId, CancellationToken cancellationToken = default)
     {
         const string sql = "SELECT EXISTS(SELECT 1 FROM alunos WHERE lower(email)=lower(@email) AND (@id IS NULL OR id<>@id));";
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("email", email);
         command.Parameters.AddWithValue("id", (object?)ignorarId ?? DBNull.Value);
+
         return (bool)(await command.ExecuteScalarAsync(cancellationToken) ?? false);
     }
 

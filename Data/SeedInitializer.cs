@@ -14,9 +14,10 @@ public sealed class SeedInitializer(
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await SeedUsers(connection, transaction, cancellationToken);
+
         await Execute(connection, transaction, SeedSchoolSql, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
@@ -38,11 +39,13 @@ public sealed class SeedInitializer(
         })
         {
             await using var command = new NpgsqlCommand(sql, connection, transaction);
+
             command.Parameters.AddWithValue("id", user.Id);
             command.Parameters.AddWithValue("email", user.Email);
             command.Parameters.AddWithValue("nome", user.Nome);
             command.Parameters.AddWithValue("senha", passwordHasher.HashPassword(user, "12345678"));
             command.Parameters.AddWithValue("cargo", user.Cargo.ToString());
+
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
     }
@@ -54,6 +57,7 @@ public sealed class SeedInitializer(
         CancellationToken cancellationToken)
     {
         await using var command = new NpgsqlCommand(sql, connection, transaction);
+
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 

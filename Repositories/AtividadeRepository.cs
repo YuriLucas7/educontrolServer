@@ -16,20 +16,30 @@ public sealed class AtividadeRepository(Database database)
     {
         var sql = SelectSql + (turmas is null ? "" : " WHERE a.turma_id=ANY(@turmas)") + " ORDER BY a.prazo DESC;";
         var result = new List<Atividade>();
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
+
         if (turmas is not null) command.Parameters.AddWithValue("turmas", turmas.ToArray());
+
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
         while (await reader.ReadAsync(cancellationToken)) result.Add(Map(reader));
+
         return result;
     }
 
     public async Task<Atividade?> Obter(Guid id, CancellationToken cancellationToken = default)
     {
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(SelectSql + " WHERE a.id=@id;", connection);
+
         command.Parameters.AddWithValue("id", id);
+
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
         return await reader.ReadAsync(cancellationToken) ? Map(reader) : null;
     }
 
@@ -40,10 +50,14 @@ public sealed class AtividadeRepository(Database database)
                 prazo,status,icone,tom,criada_por)
             VALUES(@id,@titulo,@disciplina,@turma,@periodo,@obrigatoria,@prazo,@status,@icone,@tom,@usuario);
             """;
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
         Bind(command, atividade);
+
         await command.ExecuteNonQueryAsync(cancellationToken);
+
         return atividade.Id;
     }
 
@@ -54,27 +68,36 @@ public sealed class AtividadeRepository(Database database)
                 periodo=@periodo,avaliacao_obrigatoria=@obrigatoria,prazo=@prazo,
                 icone=@icone,tom=@tom,atualizada_em=now() WHERE id=@id;
             """;
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
         Bind(command, atividade);
+
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 
     public async Task<bool> AtualizarStatus(Guid id, StatusAtividade status, CancellationToken cancellationToken = default)
     {
         const string sql = "UPDATE atividades SET status=@status,atualizada_em=now() WHERE id=@id AND status='Pendente';";
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("id", id);
         command.Parameters.AddWithValue("status", status.ToString());
+
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 
     public async Task<bool> Excluir(Guid id, CancellationToken cancellationToken = default)
     {
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand("DELETE FROM atividades WHERE id=@id;", connection);
+
         command.Parameters.AddWithValue("id", id);
+
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 

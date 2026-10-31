@@ -13,18 +13,24 @@ public static class AuthController
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/auth").WithTags("Autenticação");
+
         group.MapPost("/login", Login).RequireRateLimiting("login").AllowAnonymous()
             .WithSummary("Autentica um usuário");
+
         group.MapGet("/session", Session).RequireAuthorization()
             .WithSummary("Recupera a sessão atual");
+
         group.MapPost("/logout", async (HttpContext context) =>
         {
             await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+
             return Results.NoContent();
         }).RequireAuthorization()
             .WithSummary("Encerra a sessão atual");
+
         group.MapPut("/profile", UpdateProfile).RequireAuthorization()
             .WithSummary("Atualiza o perfil do usuário atual");
+
         return app;
     }
 
@@ -42,6 +48,7 @@ public static class AuthController
             CookieAuthenticationDefaults.AuthenticationScheme,
             new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)),
             new AuthenticationProperties { IsPersistent = false, ExpiresUtc = DateTimeOffset.UtcNow.AddHours(8) });
+
         return Results.Ok(new { user = await service.ToResponse(user, cancellationToken) });
     }
 
@@ -49,7 +56,12 @@ public static class AuthController
     {
         var current = new CurrentUser(context.User);
         var user = await repository.Obter(current.Id, cancellationToken);
-        if (user is null || !user.Ativo) throw new UnauthorizedException("Sessão inválida ou usuário inativo.");
+
+        if (user is null || !user.Ativo)
+        {
+            throw new UnauthorizedException("Sessão inválida ou usuário inativo.");
+        }
+
         return Results.Ok(new { user = await service.ToResponse(user, cancellationToken) });
     }
 
@@ -60,6 +72,7 @@ public static class AuthController
         CancellationToken cancellationToken)
     {
         await service.AtualizarPerfil(new CurrentUser(context.User).Id, request, cancellationToken);
+
         return Results.Ok(new { message = "Perfil atualizado com sucesso." });
     }
 }

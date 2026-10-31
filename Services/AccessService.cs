@@ -12,17 +12,24 @@ public sealed class AccessService(UsuarioRepository usuarios)
     {
         if (user.IsDirector) return;
         var classes = await usuarios.ObterTurmaIds(user.Id, cancellationToken);
+
         if (!classes.Contains(turmaId))
             throw new ForbiddenException("Você não possui acesso a esta turma.");
     }
 
     public static void RequireDirector(CurrentUser user)
     {
-        if (!user.IsDirector) throw new ForbiddenException("Ação permitida apenas para a direção.");
+        if (!user.IsDirector)
+        {
+            throw new ForbiddenException("Ação permitida apenas para a direção.");
+        }
     }
 
     public static void RequireProfessor(CurrentUser user)
     {
-        if (!user.IsProfessor) throw new ForbiddenException("Ação permitida apenas para professores.");
+        if (!user.IsProfessor)
+        {
+            throw new ForbiddenException("Ação permitida apenas para professores.");
+        }
     }
 }

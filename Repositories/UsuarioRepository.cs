@@ -12,10 +12,14 @@ public sealed class UsuarioRepository(Database database)
             SELECT id, email, nome, senha_hash, cargo, sexo, data_nascimento, ativo, criado_em
             FROM usuarios WHERE lower(email) = lower(@email);
             """;
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("email", email);
+
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
         return await reader.ReadAsync(cancellationToken) ? Map(reader) : null;
     }
 
@@ -25,10 +29,14 @@ public sealed class UsuarioRepository(Database database)
             SELECT id, email, nome, senha_hash, cargo, sexo, data_nascimento, ativo, criado_em
             FROM usuarios WHERE id = @id;
             """;
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("id", id);
+
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
         return await reader.ReadAsync(cancellationToken) ? Map(reader) : null;
     }
 
@@ -39,10 +47,15 @@ public sealed class UsuarioRepository(Database database)
             FROM usuarios ORDER BY nome;
             """;
         var result = new List<Usuario>();
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
+
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
         while (await reader.ReadAsync(cancellationToken)) result.Add(Map(reader));
+
         return result;
     }
 
@@ -54,11 +67,17 @@ public sealed class UsuarioRepository(Database database)
             WHERE ut.usuario_id = @usuarioId AND t.ativa = true ORDER BY t.nome;
             """;
         var result = new List<string>();
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
+
         command.Parameters.AddWithValue("usuarioId", usuarioId);
+
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
         while (await reader.ReadAsync(cancellationToken)) result.Add(reader.GetString(0));
+
         return result;
     }
 
@@ -66,11 +85,17 @@ public sealed class UsuarioRepository(Database database)
     {
         const string sql = "SELECT turma_id FROM usuario_turmas WHERE usuario_id = @usuarioId;";
         var result = new HashSet<Guid>();
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
+
         command.Parameters.AddWithValue("usuarioId", usuarioId);
+
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
         while (await reader.ReadAsync(cancellationToken)) result.Add(reader.GetGuid(0));
+
         return result;
     }
 
@@ -80,7 +105,9 @@ public sealed class UsuarioRepository(Database database)
             INSERT INTO usuarios (id, email, nome, senha_hash, cargo, ativo)
             VALUES (@id, @email, @nome, @senha, @cargo, true);
             """;
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await using (var command = new NpgsqlCommand(sql, connection, transaction))
         {
@@ -89,46 +116,61 @@ public sealed class UsuarioRepository(Database database)
             command.Parameters.AddWithValue("nome", usuario.Nome);
             command.Parameters.AddWithValue("senha", usuario.SenhaHash);
             command.Parameters.AddWithValue("cargo", usuario.Cargo.ToString());
+
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
         await SubstituirTurmas(connection, transaction, usuario.Id, turmaIds, cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
+
         return usuario.Id;
     }
 
     public async Task<bool> Atualizar(Guid id, string nome, CargoUsuario cargo, bool ativo, IReadOnlyList<Guid> turmaIds, CancellationToken cancellationToken = default)
     {
         const string sql = "UPDATE usuarios SET nome=@nome, cargo=@cargo, ativo=@ativo WHERE id=@id;";
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection, transaction);
+
         command.Parameters.AddWithValue("id", id);
         command.Parameters.AddWithValue("nome", nome);
         command.Parameters.AddWithValue("cargo", cargo.ToString());
         command.Parameters.AddWithValue("ativo", ativo);
         var changed = await command.ExecuteNonQueryAsync(cancellationToken) > 0;
+
         if (changed) await SubstituirTurmas(connection, transaction, id, turmaIds, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+
         return changed;
     }
 
     public async Task<bool> AtualizarPerfil(Guid id, string nome, string? sexo, DateOnly? nascimento, CancellationToken cancellationToken = default)
     {
         const string sql = "UPDATE usuarios SET nome=@nome, sexo=@sexo, data_nascimento=@nascimento WHERE id=@id;";
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("id", id);
         command.Parameters.AddWithValue("nome", nome);
         command.Parameters.AddWithValue("sexo", (object?)sexo ?? DBNull.Value);
         command.Parameters.AddWithValue("nascimento", (object?)nascimento ?? DBNull.Value);
+
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 
     public async Task<bool> Excluir(Guid id, CancellationToken cancellationToken = default)
     {
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand("DELETE FROM usuarios WHERE id=@id;", connection);
+
         command.Parameters.AddWithValue("id", id);
+
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 
@@ -137,6 +179,7 @@ public sealed class UsuarioRepository(Database database)
         await using (var delete = new NpgsqlCommand("DELETE FROM usuario_turmas WHERE usuario_id=@id;", connection, transaction))
         {
             delete.Parameters.AddWithValue("id", usuarioId);
+
             await delete.ExecuteNonQueryAsync(cancellationToken);
         }
         foreach (var turmaId in ids.Distinct())
@@ -144,6 +187,7 @@ public sealed class UsuarioRepository(Database database)
             await using var insert = new NpgsqlCommand("INSERT INTO usuario_turmas (usuario_id, turma_id) VALUES (@usuario, @turma);", connection, transaction);
             insert.Parameters.AddWithValue("usuario", usuarioId);
             insert.Parameters.AddWithValue("turma", turmaId);
+
             await insert.ExecuteNonQueryAsync(cancellationToken);
         }
     }

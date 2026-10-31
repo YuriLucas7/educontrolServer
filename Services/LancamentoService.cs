@@ -19,7 +19,9 @@ public sealed class LancamentoService(
     public async Task<Lancamento> Obter(Guid id, CurrentUser user, CancellationToken cancellationToken = default)
     {
         var item = await repository.Obter(id, cancellationToken) ?? throw new NotFoundException("Lançamento não encontrado.");
+
         await access.EnsureClass(user, item.TurmaId, cancellationToken);
+
         return item;
     }
 
@@ -27,24 +29,37 @@ public sealed class LancamentoService(
     {
         AccessService.RequireProfessor(user);
         var item = await Build(Guid.NewGuid(), request, user, cancellationToken);
-        try { await repository.Criar(item, user.Id, cancellationToken); }
+
+        try
+        {
+            await repository.Criar(item, user.Id, cancellationToken);
+        }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
-        { throw new ConflictException("O aluno já possui um lançamento para esta atividade e período."); }
+        {
+            throw new ConflictException("O aluno já possui um lançamento para esta atividade e período.");
+        }
+
         if (item.Status == StatusLancamento.Pendente)
             await NotifySubmitted(item, cancellationToken);
+
         await auditoria.Registrar(user.Id, "Lancamento", item.Id, "Criado", new { item.Status }, cancellationToken);
+
         return item.Id;
     }
 
     public async Task Atualizar(Guid id, LancamentoRequisicao request, CurrentUser user, CancellationToken cancellationToken = default)
     {
         AccessService.RequireProfessor(user);
+
         await Obter(id, user, cancellationToken);
         var item = await Build(id, request, user, cancellationToken);
+
         if (!await repository.Atualizar(item, cancellationToken))
             throw new ConflictException("Somente lançamentos em rascunho ou devolvidos podem ser editados.");
+
         if (item.Status == StatusLancamento.Pendente)
             await NotifySubmitted(item, cancellationToken);
+
         await auditoria.Registrar(user.Id, "Lancamento", id, "Atualizado", new { item.Status }, cancellationToken);
     }
 
@@ -52,18 +67,22 @@ public sealed class LancamentoService(
     {
         AccessService.RequireProfessor(user);
         var item = await Obter(id, user, cancellationToken);
+
         if (!await repository.Enviar(id, cancellationToken))
             throw new ConflictException("Somente lançamentos em rascunho ou devolvidos podem ser enviados.");
         await NotifySubmitted(item, cancellationToken);
+
         await auditoria.Registrar(user.Id, "Lancamento", id, "Enviado", cancellationToken: cancellationToken);
     }
 
     public async Task Aprovar(Guid id, CurrentUser user, CancellationToken cancellationToken = default)
     {
         AccessService.RequireDirector(user);
+
         if (!await repository.Aprovar(id, user.Id, cancellationToken))
             throw new ConflictException("O lançamento não existe ou não está pendente.");
         await NotifyTeachers(id, "Lançamento aprovado", cancellationToken);
+
         await auditoria.Registrar(user.Id, "Lancamento", id, "Aprovado", cancellationToken: cancellationToken);
     }
 
@@ -71,9 +90,11 @@ public sealed class LancamentoService(
     {
         AccessService.RequireDirector(user);
         ValidateReason(justificativa);
+
         if (!await repository.Devolver(id, user.Id, justificativa.Trim(), cancellationToken))
             throw new ConflictException("O lançamento não existe ou não está pendente.");
         await NotifyTeachers(id, $"Lançamento devolvido: {justificativa.Trim()}", cancellationToken);
+
         await auditoria.Registrar(user.Id, "Lancamento", id, "Devolvido", new { justificativa }, cancellationToken);
     }
 
@@ -81,35 +102,59 @@ public sealed class LancamentoService(
     {
         AccessService.RequireDirector(user);
         ValidateReason(justificativa);
+
         if (!await repository.Reabrir(id, user.Id, justificativa.Trim(), cancellationToken))
             throw new ConflictException("O lançamento não existe ou não está aprovado.");
         await NotifyTeachers(id, "Lançamento reaberto", cancellationToken);
+
         await auditoria.Registrar(user.Id, "Lancamento", id, "Reaberto", new { justificativa }, cancellationToken);
     }
 
     public async Task Excluir(Guid id, CurrentUser user, CancellationToken cancellationToken = default)
     {
         AccessService.RequireProfessor(user);
+
         await Obter(id, user, cancellationToken);
+
         if (!await repository.Excluir(id, cancellationToken))
             throw new ConflictException("Somente lançamentos em rascunho podem ser excluídos.");
+
         await auditoria.Registrar(user.Id, "Lancamento", id, "Excluído", cancellationToken: cancellationToken);
     }
 
     private async Task<Lancamento> Build(Guid id, LancamentoRequisicao request, CurrentUser user, CancellationToken cancellationToken)
     {
-        if (request.Nota is < 0 or > 10) AddError(nameof(request.Nota), "Informe uma nota entre 0 e 10.");
-        if (request.Faltas < 0) AddError(nameof(request.Faltas), "A quantidade de faltas não pode ser negativa.");
+        if (request.Nota is < 0 or > 10)
+        {
+            AddError(nameof(request.Nota), "Informe uma nota entre 0 e 10.");
+        }
+
+        if (request.Faltas < 0)
+        {
+            AddError(nameof(request.Faltas), "A quantidade de faltas não pode ser negativa.");
+        }
+
         if (request.Status is not (StatusLancamento.Rascunho or StatusLancamento.Pendente))
             AddError(nameof(request.Status), "O professor pode salvar como rascunho ou enviar como pendente.");
         var aluno = await alunos.Obter(request.AlunoId, cancellationToken);
         var atividade = await atividades.Obter(request.AtividadeId, cancellationToken);
-        if (aluno is null) AddError(nameof(request.AlunoId), "Aluno não encontrado.");
-        if (atividade is null) AddError(nameof(request.AtividadeId), "Atividade não encontrada.");
+
+        if (aluno is null)
+        {
+            AddError(nameof(request.AlunoId), "Aluno não encontrado.");
+        }
+
+        if (atividade is null)
+        {
+            AddError(nameof(request.AtividadeId), "Atividade não encontrada.");
+        }
+
         if (aluno is not null && atividade is not null && aluno.TurmaId != atividade.TurmaId)
             AddError(nameof(request.AtividadeId), "A atividade e o aluno devem pertencer à mesma turma.");
+
         ThrowIfInvalid();
         await access.EnsureClass(user, aluno!.TurmaId, cancellationToken);
+
         return new Lancamento
         {
             Id = id,
@@ -128,6 +173,7 @@ public sealed class LancamentoService(
     {
         if (reason.Trim().Length is < 8 or > 500)
             AddError(nameof(reason), "A justificativa deve ter entre 8 e 500 caracteres.");
+
         ThrowIfInvalid();
     }
 

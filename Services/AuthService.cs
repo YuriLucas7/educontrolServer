@@ -13,9 +13,11 @@ public sealed class AuthService(
     {
         var email = request.Email.Trim().ToLowerInvariant();
         var user = await usuarios.ObterPorEmail(email, cancellationToken);
+
         if (user is null || !user.Ativo ||
             passwordHasher.VerifyHashedPassword(user, user.SenhaHash, request.Password) == PasswordVerificationResult.Failed)
             throw new UnauthorizedException("E-mail ou senha incorretos.");
+
         return user;
     }
 
@@ -25,6 +27,7 @@ public sealed class AuthService(
         var permissions = user.Cargo == CargoUsuario.Diretor
             ? new[] { "grades:approve", "grades:reopen" }
             : Array.Empty<string>();
+
         return new UsuarioResposta(
             user.Id, user.Email, user.Nome, user.Cargo.ToString(), permissions,
             classes, user.Sexo, user.DataNascimento, user.Ativo);

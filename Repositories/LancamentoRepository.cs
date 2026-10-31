@@ -21,20 +21,30 @@ public sealed class LancamentoRepository(Database database)
     {
         var sql = SelectSql + (turmas is null ? "" : " WHERE l.turma_id=ANY(@turmas)") + " ORDER BY l.criado_em DESC;";
         var result = new List<Lancamento>();
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
+
         if (turmas is not null) command.Parameters.AddWithValue("turmas", turmas.ToArray());
+
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
         while (await reader.ReadAsync(cancellationToken)) result.Add(Map(reader));
+
         return result;
     }
 
     public async Task<Lancamento?> Obter(Guid id, CancellationToken cancellationToken = default)
     {
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(SelectSql + " WHERE l.id=@id;", connection);
+
         command.Parameters.AddWithValue("id", id);
+
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
         return await reader.ReadAsync(cancellationToken) ? Map(reader) : null;
     }
 
@@ -46,11 +56,15 @@ public sealed class LancamentoRepository(Database database)
             VALUES(@id,@aluno,@atividade,@turma,@disciplina,@periodo,@nota,@faltas,
                 @status,CASE WHEN @status='Pendente' THEN now() ELSE null END,@usuario);
             """;
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
         Bind(command, lancamento);
         command.Parameters.AddWithValue("usuario", usuarioId);
+
         await command.ExecuteNonQueryAsync(cancellationToken);
+
         return lancamento.Id;
     }
 
@@ -63,9 +77,12 @@ public sealed class LancamentoRepository(Database database)
                 justificativa=null,atualizado_em=now()
             WHERE id=@id AND status IN ('Rascunho','Devolvido');
             """;
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
         Bind(command, lancamento);
+
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 
@@ -75,6 +92,7 @@ public sealed class LancamentoRepository(Database database)
             UPDATE lancamentos SET status='Pendente',enviado_em=now(),justificativa=null,atualizado_em=now()
             WHERE id=@id AND status IN ('Rascunho','Devolvido');
             """;
+
         return await ExecuteTransition(id, sql, null, null, cancellationToken);
     }
 
@@ -96,18 +114,25 @@ public sealed class LancamentoRepository(Database database)
     public async Task<bool> Excluir(Guid id, CancellationToken cancellationToken = default)
     {
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand("DELETE FROM lancamentos WHERE id=@id AND status='Rascunho';", connection);
+
         command.Parameters.AddWithValue("id", id);
+
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 
     private async Task<bool> ExecuteTransition(Guid id, string sql, Guid? userId, string? reason, CancellationToken cancellationToken)
     {
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("id", id);
+
         if (userId.HasValue) command.Parameters.AddWithValue("usuario", userId.Value);
+
         if (reason is not null) command.Parameters.AddWithValue("justificativa", reason);
+
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 

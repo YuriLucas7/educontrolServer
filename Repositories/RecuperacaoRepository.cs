@@ -11,10 +11,15 @@ public sealed class RecuperacaoRepository(Database database)
         const string select = "SELECT id,aluno_id,turma_id,disciplina,periodo,nota,registrada_em FROM recuperacoes";
         var sql = select + (turmas is null ? "" : " WHERE turma_id=ANY(@turmas)") + " ORDER BY registrada_em DESC;";
         var result = new List<Recuperacao>();
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
+
         if (turmas is not null) command.Parameters.AddWithValue("turmas", turmas.ToArray());
+
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
         while (await reader.ReadAsync(cancellationToken))
             result.Add(new Recuperacao
             {
@@ -26,6 +31,7 @@ public sealed class RecuperacaoRepository(Database database)
                 Nota = reader.GetDecimal(5),
                 RegistradaEm = reader.GetFieldValue<DateTimeOffset>(6)
             });
+
         return result;
     }
 
@@ -38,7 +44,9 @@ public sealed class RecuperacaoRepository(Database database)
             DO UPDATE SET nota=excluded.nota,registrada_por=excluded.registrada_por,registrada_em=now()
             RETURNING id;
             """;
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("id", recuperacao.Id);
         command.Parameters.AddWithValue("aluno", recuperacao.AlunoId);
@@ -47,6 +55,7 @@ public sealed class RecuperacaoRepository(Database database)
         command.Parameters.AddWithValue("periodo", recuperacao.Periodo);
         command.Parameters.AddWithValue("nota", recuperacao.Nota);
         command.Parameters.AddWithValue("usuario", usuarioId);
+
         return (Guid)(await command.ExecuteScalarAsync(cancellationToken))!;
     }
 }

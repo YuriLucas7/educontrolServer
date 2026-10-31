@@ -13,10 +13,15 @@ public sealed class NotificacaoRepository(Database database)
             FROM notificacoes WHERE usuario_id=@usuario ORDER BY criada_em DESC LIMIT 200;
             """;
         var result = new List<Notificacao>();
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
+
         command.Parameters.AddWithValue("usuario", usuarioId);
+
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
         while (await reader.ReadAsync(cancellationToken))
             result.Add(new Notificacao
             {
@@ -27,6 +32,7 @@ public sealed class NotificacaoRepository(Database database)
                 CriadaEm = reader.GetFieldValue<DateTimeOffset>(4),
                 Lida = reader.GetBoolean(5)
             });
+
         return result;
     }
 
@@ -37,12 +43,15 @@ public sealed class NotificacaoRepository(Database database)
             SELECT gen_random_uuid(),id,@chave,@titulo,@mensagem FROM usuarios
             WHERE cargo=@cargo AND ativo=true ON CONFLICT (usuario_id,chave_evento) DO NOTHING;
             """;
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("cargo", cargo.ToString());
         command.Parameters.AddWithValue("chave", chave);
         command.Parameters.AddWithValue("titulo", titulo);
         command.Parameters.AddWithValue("mensagem", mensagem);
+
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
@@ -53,13 +62,16 @@ public sealed class NotificacaoRepository(Database database)
             VALUES(@id,@usuario,@chave,@titulo,@mensagem)
             ON CONFLICT (usuario_id,chave_evento) DO NOTHING;
             """;
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("id", Guid.NewGuid());
         command.Parameters.AddWithValue("usuario", usuarioId);
         command.Parameters.AddWithValue("chave", chave);
         command.Parameters.AddWithValue("titulo", titulo);
         command.Parameters.AddWithValue("mensagem", mensagem);
+
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
@@ -75,9 +87,12 @@ public sealed class NotificacaoRepository(Database database)
     private async Task<bool> Execute(string sql, Guid usuarioId, Guid? id, CancellationToken cancellationToken)
     {
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
         await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("usuario", usuarioId);
+
         if (id.HasValue) command.Parameters.AddWithValue("id", id.Value);
+
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 }

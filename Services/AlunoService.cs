@@ -18,54 +18,100 @@ public sealed class AlunoService(
     public async Task<Aluno> Obter(Guid id, CurrentUser user, CancellationToken cancellationToken = default)
     {
         var aluno = await repository.Obter(id, cancellationToken) ?? throw new NotFoundException("Aluno não encontrado.");
+
         await access.EnsureClass(user, aluno.TurmaId, cancellationToken);
+
         return aluno;
     }
 
     public async Task<Guid> Criar(AlunoRequisicao request, CurrentUser user, CancellationToken cancellationToken = default)
     {
         AccessService.RequireDirector(user);
+
         await Validate(request, null, cancellationToken);
         var aluno = Map(Guid.NewGuid(), request);
-        try { await repository.Criar(aluno, cancellationToken); }
+
+        try
+        {
+            await repository.Criar(aluno, cancellationToken);
+        }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
-        { throw new ConflictException("Já existe um aluno com este e-mail."); }
+        {
+            throw new ConflictException("Já existe um aluno com este e-mail.");
+        }
+
         await auditoria.Registrar(user.Id, "Aluno", aluno.Id, "Criado", cancellationToken: cancellationToken);
+
         return aluno.Id;
     }
 
     public async Task Atualizar(Guid id, AlunoRequisicao request, CurrentUser user, CancellationToken cancellationToken = default)
     {
         AccessService.RequireDirector(user);
+
         await Validate(request, id, cancellationToken);
+
         try
         {
-            if (!await repository.Atualizar(Map(id, request), cancellationToken)) throw new NotFoundException("Aluno não encontrado.");
+            if (!await repository.Atualizar(Map(id, request), cancellationToken))
+            {
+                throw new NotFoundException("Aluno não encontrado.");
+            }
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
-        { throw new ConflictException("Já existe um aluno com este e-mail."); }
+        {
+            throw new ConflictException("Já existe um aluno com este e-mail.");
+        }
+
         await auditoria.Registrar(user.Id, "Aluno", id, "Atualizado", cancellationToken: cancellationToken);
     }
 
     public async Task Excluir(Guid id, CurrentUser user, CancellationToken cancellationToken = default)
     {
         AccessService.RequireDirector(user);
+
         try
         {
-            if (!await repository.Excluir(id, cancellationToken)) throw new NotFoundException("Aluno não encontrado.");
+            if (!await repository.Excluir(id, cancellationToken))
+            {
+                throw new NotFoundException("Aluno não encontrado.");
+            }
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation)
-        { throw new ConflictException("O aluno possui lançamentos vinculados e não pode ser excluído."); }
+        {
+            throw new ConflictException("O aluno possui lançamentos vinculados e não pode ser excluído.");
+        }
+
         await auditoria.Registrar(user.Id, "Aluno", id, "Excluído", cancellationToken: cancellationToken);
     }
 
     private async Task Validate(AlunoRequisicao request, Guid? id, CancellationToken cancellationToken)
     {
-        if (request.Nome.Trim().Length is < 3 or > 100) AddError(nameof(request.Nome), "Informe um nome entre 3 e 100 caracteres.");
-        if (!new EmailAddressAttribute().IsValid(request.Email)) AddError(nameof(request.Email), "Informe um e-mail válido.");
-        if (request.DataNascimento > DateOnly.FromDateTime(DateTime.Today)) AddError(nameof(request.DataNascimento), "A data de nascimento não pode ser futura.");
-        if (await turmas.Obter(request.TurmaId, cancellationToken) is null) AddError(nameof(request.TurmaId), "Turma não encontrada.");
-        if (await repository.EmailExiste(request.Email.Trim(), id, cancellationToken)) AddError(nameof(request.Email), "Já existe um aluno com este e-mail.");
+        if (request.Nome.Trim().Length is < 3 or > 100)
+        {
+            AddError(nameof(request.Nome), "Informe um nome entre 3 e 100 caracteres.");
+        }
+
+        if (!new EmailAddressAttribute().IsValid(request.Email))
+        {
+            AddError(nameof(request.Email), "Informe um e-mail válido.");
+        }
+
+        if (request.DataNascimento > DateOnly.FromDateTime(DateTime.Today))
+        {
+            AddError(nameof(request.DataNascimento), "A data de nascimento não pode ser futura.");
+        }
+
+        if (await turmas.Obter(request.TurmaId, cancellationToken) is null)
+        {
+            AddError(nameof(request.TurmaId), "Turma não encontrada.");
+        }
+
+        if (await repository.EmailExiste(request.Email.Trim(), id, cancellationToken))
+        {
+            AddError(nameof(request.Email), "Já existe um aluno com este e-mail.");
+        }
+
         ThrowIfInvalid();
     }
 

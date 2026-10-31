@@ -30,6 +30,7 @@ public sealed class ApiExceptionMiddleware(RequestDelegate next, ILogger<ApiExce
                 (HttpStatusCode.Conflict, new { message = "O registro possui vínculos e não pode ser removido." }),
             _ => (HttpStatusCode.InternalServerError, new { message = "Ocorreu um erro interno no servidor." })
         };
+
         if ((int)status >= 500) logger.LogError(exception, "Erro não tratado na API");
         context.Response.StatusCode = (int)status;
         await context.Response.WriteAsJsonAsync(body);

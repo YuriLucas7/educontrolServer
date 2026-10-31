@@ -56,11 +56,13 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Events.OnRedirectToLogin = context =>
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+
             return Task.CompletedTask;
         };
         options.Events.OnRedirectToAccessDenied = context =>
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
+
             return Task.CompletedTask;
         };
     });
@@ -82,6 +84,7 @@ builder.Services.AddRateLimiter(options => options.AddPolicy("login", context =>
 
 var app = builder.Build();
 app.UseMiddleware<ApiExceptionMiddleware>();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -109,6 +112,7 @@ app.MapNotificacaoEndpoints();
 if (builder.Configuration.GetValue("Database:InitializeOnStartup", true))
 {
     await app.Services.GetRequiredService<SchemaInitializer>().InitializeAsync();
+
     await app.Services.GetRequiredService<SeedInitializer>().SeedAsync();
 }
 await app.RunAsync();
