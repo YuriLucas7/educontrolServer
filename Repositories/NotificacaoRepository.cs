@@ -9,8 +9,20 @@ public sealed class NotificacaoRepository(Database database)
     public async Task<List<Notificacao>> Listar(Guid usuarioId, CancellationToken cancellationToken = default)
     {
         const string sql = """
-            SELECT id,chave_evento,titulo,mensagem,criada_em,lida
-            FROM notificacoes WHERE usuario_id=@usuario ORDER BY criada_em DESC LIMIT 200;
+            SELECT
+                id,
+                chave_evento,
+                titulo,
+                mensagem,
+                criada_em,
+                lida
+            FROM
+                notificacoes
+            WHERE
+                usuario_id = @usuario
+            ORDER BY
+                criada_em DESC
+            LIMIT 200;
             """;
         var result = new List<Notificacao>();
 
@@ -39,9 +51,28 @@ public sealed class NotificacaoRepository(Database database)
     public async Task CriarParaCargo(CargoUsuario cargo, string chave, string titulo, string mensagem, CancellationToken cancellationToken = default)
     {
         const string sql = """
-            INSERT INTO notificacoes(id,usuario_id,chave_evento,titulo,mensagem)
-            SELECT gen_random_uuid(),id,@chave,@titulo,@mensagem FROM usuarios
-            WHERE cargo=@cargo AND ativo=true ON CONFLICT (usuario_id,chave_evento) DO NOTHING;
+            INSERT INTO notificacoes
+            (
+                id,
+                usuario_id,
+                chave_evento,
+                titulo,
+                mensagem
+            )
+            SELECT
+                gen_random_uuid(),
+                id,
+                @chave,
+                @titulo,
+                @mensagem
+            FROM
+                usuarios
+            WHERE
+                cargo = @cargo
+                AND ativo = true
+            ON CONFLICT
+                (usuario_id, chave_evento)
+            DO NOTHING;
             """;
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
@@ -58,9 +89,25 @@ public sealed class NotificacaoRepository(Database database)
     public async Task Criar(Guid usuarioId, string chave, string titulo, string mensagem, CancellationToken cancellationToken = default)
     {
         const string sql = """
-            INSERT INTO notificacoes(id,usuario_id,chave_evento,titulo,mensagem)
-            VALUES(@id,@usuario,@chave,@titulo,@mensagem)
-            ON CONFLICT (usuario_id,chave_evento) DO NOTHING;
+            INSERT INTO notificacoes
+            (
+                id,
+                usuario_id,
+                chave_evento,
+                titulo,
+                mensagem
+            )
+            VALUES
+            (
+                @id,
+                @usuario,
+                @chave,
+                @titulo,
+                @mensagem
+            )
+            ON CONFLICT
+                (usuario_id, chave_evento)
+            DO NOTHING;
             """;
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
@@ -76,13 +123,46 @@ public sealed class NotificacaoRepository(Database database)
     }
 
     public Task<bool> MarcarLida(Guid usuarioId, Guid id, CancellationToken cancellationToken = default) =>
-        Execute("UPDATE notificacoes SET lida=true WHERE id=@id AND usuario_id=@usuario;", usuarioId, id, cancellationToken);
+        Execute(
+            """
+            UPDATE
+                notificacoes
+            SET
+                lida = true
+            WHERE
+                id = @id
+                AND usuario_id = @usuario;
+            """,
+            usuarioId,
+            id,
+            cancellationToken);
 
     public Task<bool> MarcarTodasLidas(Guid usuarioId, CancellationToken cancellationToken = default) =>
-        Execute("UPDATE notificacoes SET lida=true WHERE usuario_id=@usuario AND lida=false;", usuarioId, null, cancellationToken);
+        Execute(
+            """
+            UPDATE
+                notificacoes
+            SET
+                lida = true
+            WHERE
+                usuario_id = @usuario
+                AND lida = false;
+            """,
+            usuarioId,
+            null,
+            cancellationToken);
 
     public Task<bool> Limpar(Guid usuarioId, CancellationToken cancellationToken = default) =>
-        Execute("DELETE FROM notificacoes WHERE usuario_id=@usuario;", usuarioId, null, cancellationToken);
+        Execute(
+            """
+            DELETE FROM
+                notificacoes
+            WHERE
+                usuario_id = @usuario;
+            """,
+            usuarioId,
+            null,
+            cancellationToken);
 
     private async Task<bool> Execute(string sql, Guid usuarioId, Guid? id, CancellationToken cancellationToken)
     {

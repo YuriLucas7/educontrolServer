@@ -8,11 +8,25 @@ public sealed class TurmaRepository(Database database)
 {
     public async Task<List<Turma>> Listar(CancellationToken cancellationToken = default)
     {
+        const string sql = """
+            SELECT
+                id,
+                nome,
+                ano,
+                identificador,
+                ativa
+            FROM
+                turmas
+            ORDER BY
+                ano,
+                nome;
+            """;
+
         var result = new List<Turma>();
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
 
-        await using var command = new NpgsqlCommand("SELECT id,nome,ano,identificador,ativa FROM turmas ORDER BY ano,nome;", connection);
+        await using var command = new NpgsqlCommand(sql, connection);
 
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
@@ -23,9 +37,22 @@ public sealed class TurmaRepository(Database database)
 
     public async Task<Turma?> Obter(Guid id, CancellationToken cancellationToken = default)
     {
+        const string sql = """
+            SELECT
+                id,
+                nome,
+                ano,
+                identificador,
+                ativa
+            FROM
+                turmas
+            WHERE
+                id = @id;
+            """;
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
 
-        await using var command = new NpgsqlCommand("SELECT id,nome,ano,identificador,ativa FROM turmas WHERE id=@id;", connection);
+        await using var command = new NpgsqlCommand(sql, connection);
 
         command.Parameters.AddWithValue("id", id);
 
@@ -36,7 +63,24 @@ public sealed class TurmaRepository(Database database)
 
     public async Task<Guid> Criar(Turma turma, CancellationToken cancellationToken = default)
     {
-        const string sql = "INSERT INTO turmas(id,nome,ano,identificador,ativa) VALUES(@id,@nome,@ano,@identificador,@ativa);";
+        const string sql = """
+            INSERT INTO turmas
+            (
+                id,
+                nome,
+                ano,
+                identificador,
+                ativa
+            )
+            VALUES
+            (
+                @id,
+                @nome,
+                @ano,
+                @identificador,
+                @ativa
+            );
+            """;
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
 
@@ -50,7 +94,17 @@ public sealed class TurmaRepository(Database database)
 
     public async Task<bool> Atualizar(Turma turma, CancellationToken cancellationToken = default)
     {
-        const string sql = "UPDATE turmas SET nome=@nome,ano=@ano,identificador=@identificador,ativa=@ativa WHERE id=@id;";
+        const string sql = """
+            UPDATE
+                turmas
+            SET
+                nome = @nome,
+                ano = @ano,
+                identificador = @identificador,
+                ativa = @ativa
+            WHERE
+                id = @id;
+            """;
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
 
@@ -62,9 +116,16 @@ public sealed class TurmaRepository(Database database)
 
     public async Task<bool> Excluir(Guid id, CancellationToken cancellationToken = default)
     {
+        const string sql = """
+            DELETE FROM
+                turmas
+            WHERE
+                id = @id;
+            """;
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
 
-        await using var command = new NpgsqlCommand("DELETE FROM turmas WHERE id=@id;", connection);
+        await using var command = new NpgsqlCommand(sql, connection);
 
         command.Parameters.AddWithValue("id", id);
 

@@ -8,8 +8,22 @@ public sealed class RecuperacaoRepository(Database database)
 {
     public async Task<List<Recuperacao>> Listar(IReadOnlySet<Guid>? turmas, CancellationToken cancellationToken = default)
     {
-        const string select = "SELECT id,aluno_id,turma_id,disciplina,periodo,nota,registrada_em FROM recuperacoes";
-        var sql = select + (turmas is null ? "" : " WHERE turma_id=ANY(@turmas)") + " ORDER BY registrada_em DESC;";
+        const string select = """
+            SELECT
+                id,
+                aluno_id,
+                turma_id,
+                disciplina,
+                periodo,
+                nota,
+                registrada_em
+            FROM
+                recuperacoes
+            """;
+
+        var sql = select
+            + (turmas is null ? "" : "\nWHERE turma_id = ANY(@turmas)")
+            + "\nORDER BY registrada_em DESC;";
         var result = new List<Recuperacao>();
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
@@ -38,11 +52,34 @@ public sealed class RecuperacaoRepository(Database database)
     public async Task<Guid> Salvar(Recuperacao recuperacao, Guid usuarioId, CancellationToken cancellationToken = default)
     {
         const string sql = """
-            INSERT INTO recuperacoes(id,aluno_id,turma_id,disciplina,periodo,nota,registrada_por)
-            VALUES(@id,@aluno,@turma,@disciplina,@periodo,@nota,@usuario)
-            ON CONFLICT (aluno_id,turma_id,disciplina,periodo)
-            DO UPDATE SET nota=excluded.nota,registrada_por=excluded.registrada_por,registrada_em=now()
-            RETURNING id;
+            INSERT INTO recuperacoes
+            (
+                id,
+                aluno_id,
+                turma_id,
+                disciplina,
+                periodo,
+                nota,
+                registrada_por
+            )
+            VALUES
+            (
+                @id,
+                @aluno,
+                @turma,
+                @disciplina,
+                @periodo,
+                @nota,
+                @usuario
+            )
+            ON CONFLICT
+                (aluno_id, turma_id, disciplina, periodo)
+            DO UPDATE SET
+                nota = excluded.nota,
+                registrada_por = excluded.registrada_por,
+                registrada_em = now()
+            RETURNING
+                id;
             """;
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);

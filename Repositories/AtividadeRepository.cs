@@ -7,14 +7,30 @@ namespace EduControl.Server.Repositories;
 public sealed class AtividadeRepository(Database database)
 {
     private const string SelectSql = """
-        SELECT a.id,a.titulo,a.disciplina,a.turma_id,t.nome,a.periodo,
-            a.avaliacao_obrigatoria,a.prazo,a.status,a.icone,a.tom,a.criada_por
-        FROM atividades a JOIN turmas t ON t.id=a.turma_id
+        SELECT
+            a.id,
+            a.titulo,
+            a.disciplina,
+            a.turma_id,
+            t.nome,
+            a.periodo,
+            a.avaliacao_obrigatoria,
+            a.prazo,
+            a.status,
+            a.icone,
+            a.tom,
+            a.criada_por
+        FROM
+            atividades AS a
+        INNER JOIN
+            turmas AS t ON t.id = a.turma_id
         """;
 
     public async Task<List<Atividade>> Listar(IReadOnlySet<Guid>? turmas, CancellationToken cancellationToken = default)
     {
-        var sql = SelectSql + (turmas is null ? "" : " WHERE a.turma_id=ANY(@turmas)") + " ORDER BY a.prazo DESC;";
+        var sql = SelectSql
+            + (turmas is null ? "" : "\nWHERE a.turma_id = ANY(@turmas)")
+            + "\nORDER BY a.prazo DESC;";
         var result = new List<Atividade>();
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
@@ -34,7 +50,9 @@ public sealed class AtividadeRepository(Database database)
     {
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
 
-        await using var command = new NpgsqlCommand(SelectSql + " WHERE a.id=@id;", connection);
+        await using var command = new NpgsqlCommand(
+            SelectSql + "\nWHERE a.id = @id;",
+            connection);
 
         command.Parameters.AddWithValue("id", id);
 
@@ -46,9 +64,34 @@ public sealed class AtividadeRepository(Database database)
     public async Task<Guid> Criar(Atividade atividade, CancellationToken cancellationToken = default)
     {
         const string sql = """
-            INSERT INTO atividades(id,titulo,disciplina,turma_id,periodo,avaliacao_obrigatoria,
-                prazo,status,icone,tom,criada_por)
-            VALUES(@id,@titulo,@disciplina,@turma,@periodo,@obrigatoria,@prazo,@status,@icone,@tom,@usuario);
+            INSERT INTO atividades
+            (
+                id,
+                titulo,
+                disciplina,
+                turma_id,
+                periodo,
+                avaliacao_obrigatoria,
+                prazo,
+                status,
+                icone,
+                tom,
+                criada_por
+            )
+            VALUES
+            (
+                @id,
+                @titulo,
+                @disciplina,
+                @turma,
+                @periodo,
+                @obrigatoria,
+                @prazo,
+                @status,
+                @icone,
+                @tom,
+                @usuario
+            );
             """;
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
@@ -64,9 +107,20 @@ public sealed class AtividadeRepository(Database database)
     public async Task<bool> Atualizar(Atividade atividade, CancellationToken cancellationToken = default)
     {
         const string sql = """
-            UPDATE atividades SET titulo=@titulo,disciplina=@disciplina,turma_id=@turma,
-                periodo=@periodo,avaliacao_obrigatoria=@obrigatoria,prazo=@prazo,
-                icone=@icone,tom=@tom,atualizada_em=now() WHERE id=@id;
+            UPDATE
+                atividades
+            SET
+                titulo = @titulo,
+                disciplina = @disciplina,
+                turma_id = @turma,
+                periodo = @periodo,
+                avaliacao_obrigatoria = @obrigatoria,
+                prazo = @prazo,
+                icone = @icone,
+                tom = @tom,
+                atualizada_em = now()
+            WHERE
+                id = @id;
             """;
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
@@ -79,7 +133,16 @@ public sealed class AtividadeRepository(Database database)
 
     public async Task<bool> AtualizarStatus(Guid id, StatusAtividade status, CancellationToken cancellationToken = default)
     {
-        const string sql = "UPDATE atividades SET status=@status,atualizada_em=now() WHERE id=@id AND status='Pendente';";
+        const string sql = """
+            UPDATE
+                atividades
+            SET
+                status = @status,
+                atualizada_em = now()
+            WHERE
+                id = @id
+                AND status = 'Pendente';
+            """;
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
 
@@ -92,9 +155,16 @@ public sealed class AtividadeRepository(Database database)
 
     public async Task<bool> Excluir(Guid id, CancellationToken cancellationToken = default)
     {
+        const string sql = """
+            DELETE FROM
+                atividades
+            WHERE
+                id = @id;
+            """;
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
 
-        await using var command = new NpgsqlCommand("DELETE FROM atividades WHERE id=@id;", connection);
+        await using var command = new NpgsqlCommand(sql, connection);
 
         command.Parameters.AddWithValue("id", id);
 

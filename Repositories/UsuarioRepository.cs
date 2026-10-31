@@ -9,8 +9,20 @@ public sealed class UsuarioRepository(Database database)
     public async Task<Usuario?> ObterPorEmail(string email, CancellationToken cancellationToken = default)
     {
         const string sql = """
-            SELECT id, email, nome, senha_hash, cargo, sexo, data_nascimento, ativo, criado_em
-            FROM usuarios WHERE lower(email) = lower(@email);
+            SELECT
+                id,
+                email,
+                nome,
+                senha_hash,
+                cargo,
+                sexo,
+                data_nascimento,
+                ativo,
+                criado_em
+            FROM
+                usuarios
+            WHERE
+                lower(email) = lower(@email);
             """;
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
@@ -26,8 +38,20 @@ public sealed class UsuarioRepository(Database database)
     public async Task<Usuario?> Obter(Guid id, CancellationToken cancellationToken = default)
     {
         const string sql = """
-            SELECT id, email, nome, senha_hash, cargo, sexo, data_nascimento, ativo, criado_em
-            FROM usuarios WHERE id = @id;
+            SELECT
+                id,
+                email,
+                nome,
+                senha_hash,
+                cargo,
+                sexo,
+                data_nascimento,
+                ativo,
+                criado_em
+            FROM
+                usuarios
+            WHERE
+                id = @id;
             """;
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
@@ -43,8 +67,20 @@ public sealed class UsuarioRepository(Database database)
     public async Task<List<Usuario>> Listar(CancellationToken cancellationToken = default)
     {
         const string sql = """
-            SELECT id, email, nome, senha_hash, cargo, sexo, data_nascimento, ativo, criado_em
-            FROM usuarios ORDER BY nome;
+            SELECT
+                id,
+                email,
+                nome,
+                senha_hash,
+                cargo,
+                sexo,
+                data_nascimento,
+                ativo,
+                criado_em
+            FROM
+                usuarios
+            ORDER BY
+                nome;
             """;
         var result = new List<Usuario>();
 
@@ -62,9 +98,17 @@ public sealed class UsuarioRepository(Database database)
     public async Task<IReadOnlyList<string>> ObterTurmas(Guid usuarioId, CancellationToken cancellationToken = default)
     {
         const string sql = """
-            SELECT t.nome FROM usuario_turmas ut
-            JOIN turmas t ON t.id = ut.turma_id
-            WHERE ut.usuario_id = @usuarioId AND t.ativa = true ORDER BY t.nome;
+            SELECT
+                t.nome
+            FROM
+                usuario_turmas AS ut
+            INNER JOIN
+                turmas AS t ON t.id = ut.turma_id
+            WHERE
+                ut.usuario_id = @usuarioId
+                AND t.ativa = true
+            ORDER BY
+                t.nome;
             """;
         var result = new List<string>();
 
@@ -83,7 +127,14 @@ public sealed class UsuarioRepository(Database database)
 
     public async Task<IReadOnlySet<Guid>> ObterTurmaIds(Guid usuarioId, CancellationToken cancellationToken = default)
     {
-        const string sql = "SELECT turma_id FROM usuario_turmas WHERE usuario_id = @usuarioId;";
+        const string sql = """
+            SELECT
+                turma_id
+            FROM
+                usuario_turmas
+            WHERE
+                usuario_id = @usuarioId;
+            """;
         var result = new HashSet<Guid>();
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
@@ -102,8 +153,24 @@ public sealed class UsuarioRepository(Database database)
     public async Task<Guid> Criar(Usuario usuario, IReadOnlyList<Guid> turmaIds, CancellationToken cancellationToken = default)
     {
         const string sql = """
-            INSERT INTO usuarios (id, email, nome, senha_hash, cargo, ativo)
-            VALUES (@id, @email, @nome, @senha, @cargo, true);
+            INSERT INTO usuarios
+            (
+                id,
+                email,
+                nome,
+                senha_hash,
+                cargo,
+                ativo
+            )
+            VALUES
+            (
+                @id,
+                @email,
+                @nome,
+                @senha,
+                @cargo,
+                true
+            );
             """;
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
@@ -128,7 +195,16 @@ public sealed class UsuarioRepository(Database database)
 
     public async Task<bool> Atualizar(Guid id, string nome, CargoUsuario cargo, bool ativo, IReadOnlyList<Guid> turmaIds, CancellationToken cancellationToken = default)
     {
-        const string sql = "UPDATE usuarios SET nome=@nome, cargo=@cargo, ativo=@ativo WHERE id=@id;";
+        const string sql = """
+            UPDATE
+                usuarios
+            SET
+                nome = @nome,
+                cargo = @cargo,
+                ativo = @ativo
+            WHERE
+                id = @id;
+            """;
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
 
@@ -150,7 +226,16 @@ public sealed class UsuarioRepository(Database database)
 
     public async Task<bool> AtualizarPerfil(Guid id, string nome, string? sexo, DateOnly? nascimento, CancellationToken cancellationToken = default)
     {
-        const string sql = "UPDATE usuarios SET nome=@nome, sexo=@sexo, data_nascimento=@nascimento WHERE id=@id;";
+        const string sql = """
+            UPDATE
+                usuarios
+            SET
+                nome = @nome,
+                sexo = @sexo,
+                data_nascimento = @nascimento
+            WHERE
+                id = @id;
+            """;
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
 
@@ -165,9 +250,16 @@ public sealed class UsuarioRepository(Database database)
 
     public async Task<bool> Excluir(Guid id, CancellationToken cancellationToken = default)
     {
+        const string sql = """
+            DELETE FROM
+                usuarios
+            WHERE
+                id = @id;
+            """;
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
 
-        await using var command = new NpgsqlCommand("DELETE FROM usuarios WHERE id=@id;", connection);
+        await using var command = new NpgsqlCommand(sql, connection);
 
         command.Parameters.AddWithValue("id", id);
 
@@ -176,7 +268,7 @@ public sealed class UsuarioRepository(Database database)
 
     private static async Task SubstituirTurmas(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid usuarioId, IReadOnlyList<Guid> ids, CancellationToken cancellationToken)
     {
-        await using (var delete = new NpgsqlCommand("DELETE FROM usuario_turmas WHERE usuario_id=@id;", connection, transaction))
+        await using (var delete = new NpgsqlCommand(UsuarioSql.DeleteUserClasses, connection, transaction))
         {
             delete.Parameters.AddWithValue("id", usuarioId);
 
@@ -184,7 +276,7 @@ public sealed class UsuarioRepository(Database database)
         }
         foreach (var turmaId in ids.Distinct())
         {
-            await using var insert = new NpgsqlCommand("INSERT INTO usuario_turmas (usuario_id, turma_id) VALUES (@usuario, @turma);", connection, transaction);
+            await using var insert = new NpgsqlCommand(UsuarioSql.InsertUserClass, connection, transaction);
             insert.Parameters.AddWithValue("usuario", usuarioId);
             insert.Parameters.AddWithValue("turma", turmaId);
 

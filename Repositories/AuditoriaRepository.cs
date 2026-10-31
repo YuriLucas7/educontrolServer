@@ -10,8 +10,24 @@ public sealed class AuditoriaRepository(Database database)
     public async Task Registrar(Guid? usuarioId, string entidade, Guid? entidadeId, string acao, object? detalhes = null, CancellationToken cancellationToken = default)
     {
         const string sql = """
-            INSERT INTO auditoria(id,usuario_id,entidade,entidade_id,acao,detalhes)
-            VALUES(@id,@usuario,@entidade,@entidadeId,@acao,@detalhes);
+            INSERT INTO auditoria
+            (
+                id,
+                usuario_id,
+                entidade,
+                entidade_id,
+                acao,
+                detalhes
+            )
+            VALUES
+            (
+                @id,
+                @usuario,
+                @entidade,
+                @entidadeId,
+                @acao,
+                @detalhes
+            );
             """;
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);

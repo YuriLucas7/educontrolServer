@@ -24,8 +24,10 @@ public sealed class SchemaInitializer(NpgsqlDataSource dataSource)
             criado_em timestamptz NOT NULL DEFAULT now(),
             CONSTRAINT ck_usuarios_cargo CHECK (cargo IN ('Diretor', 'Professor'))
         );
-        CREATE UNIQUE INDEX IF NOT EXISTS ux_usuarios_email
-            ON usuarios (lower(email));
+        CREATE UNIQUE INDEX IF NOT EXISTS
+            ux_usuarios_email
+        ON
+            usuarios (lower(email));
 
         CREATE TABLE IF NOT EXISTS turmas (
             id uuid PRIMARY KEY,
@@ -52,9 +54,15 @@ public sealed class SchemaInitializer(NpgsqlDataSource dataSource)
             cor varchar(30) NOT NULL DEFAULT 'blue',
             criado_em timestamptz NOT NULL DEFAULT now()
         );
-        CREATE UNIQUE INDEX IF NOT EXISTS ux_alunos_email
-            ON alunos (lower(email));
-        CREATE INDEX IF NOT EXISTS ix_alunos_turma ON alunos(turma_id);
+        CREATE UNIQUE INDEX IF NOT EXISTS
+            ux_alunos_email
+        ON
+            alunos (lower(email));
+
+        CREATE INDEX IF NOT EXISTS
+            ix_alunos_turma
+        ON
+            alunos (turma_id);
 
         CREATE TABLE IF NOT EXISTS atividades (
             id uuid PRIMARY KEY,
@@ -73,7 +81,10 @@ public sealed class SchemaInitializer(NpgsqlDataSource dataSource)
             CONSTRAINT ck_atividades_status
                 CHECK (status IN ('Pendente', 'Aprovada', 'Recusada'))
         );
-        CREATE INDEX IF NOT EXISTS ix_atividades_turma ON atividades(turma_id);
+        CREATE INDEX IF NOT EXISTS
+            ix_atividades_turma
+        ON
+            atividades (turma_id);
 
         CREATE TABLE IF NOT EXISTS lancamentos (
             id uuid PRIMARY KEY,
@@ -101,7 +112,10 @@ public sealed class SchemaInitializer(NpgsqlDataSource dataSource)
                 CHECK (status IN ('Rascunho', 'Pendente', 'Aprovado', 'Devolvido')),
             UNIQUE (aluno_id, atividade_id, periodo)
         );
-        CREATE INDEX IF NOT EXISTS ix_lancamentos_turma ON lancamentos(turma_id);
+        CREATE INDEX IF NOT EXISTS
+            ix_lancamentos_turma
+        ON
+            lancamentos (turma_id);
 
         CREATE TABLE IF NOT EXISTS recuperacoes (
             id uuid PRIMARY KEY,
@@ -126,8 +140,10 @@ public sealed class SchemaInitializer(NpgsqlDataSource dataSource)
             lida boolean NOT NULL DEFAULT false,
             UNIQUE (usuario_id, chave_evento)
         );
-        CREATE INDEX IF NOT EXISTS ix_notificacoes_usuario
-            ON notificacoes(usuario_id, criada_em DESC);
+        CREATE INDEX IF NOT EXISTS
+            ix_notificacoes_usuario
+        ON
+            notificacoes (usuario_id, criada_em DESC);
 
         CREATE TABLE IF NOT EXISTS auditoria (
             id uuid PRIMARY KEY,

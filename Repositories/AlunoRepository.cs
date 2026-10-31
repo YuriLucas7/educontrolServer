@@ -7,13 +7,26 @@ namespace EduControl.Server.Repositories;
 public sealed class AlunoRepository(Database database)
 {
     private const string SelectSql = """
-        SELECT a.id,a.nome,a.email,a.turma_id,t.nome,a.data_nascimento,a.sexo,a.cor
-        FROM alunos a JOIN turmas t ON t.id=a.turma_id
+        SELECT
+            a.id,
+            a.nome,
+            a.email,
+            a.turma_id,
+            t.nome,
+            a.data_nascimento,
+            a.sexo,
+            a.cor
+        FROM
+            alunos AS a
+        INNER JOIN
+            turmas AS t ON t.id = a.turma_id
         """;
 
     public async Task<List<Aluno>> Listar(IReadOnlySet<Guid>? turmas, CancellationToken cancellationToken = default)
     {
-        var sql = SelectSql + (turmas is null ? "" : " WHERE a.turma_id = ANY(@turmas)") + " ORDER BY a.nome;";
+        var sql = SelectSql
+            + (turmas is null ? "" : "\nWHERE a.turma_id = ANY(@turmas)")
+            + "\nORDER BY a.nome;";
         var result = new List<Aluno>();
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
@@ -33,7 +46,9 @@ public sealed class AlunoRepository(Database database)
     {
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
 
-        await using var command = new NpgsqlCommand(SelectSql + " WHERE a.id=@id;", connection);
+        await using var command = new NpgsqlCommand(
+            SelectSql + "\nWHERE a.id = @id;",
+            connection);
 
         command.Parameters.AddWithValue("id", id);
 
@@ -45,8 +60,26 @@ public sealed class AlunoRepository(Database database)
     public async Task<Guid> Criar(Aluno aluno, CancellationToken cancellationToken = default)
     {
         const string sql = """
-            INSERT INTO alunos(id,nome,email,turma_id,data_nascimento,sexo,cor)
-            VALUES(@id,@nome,@email,@turma,@nascimento,@sexo,@cor);
+            INSERT INTO alunos
+            (
+                id,
+                nome,
+                email,
+                turma_id,
+                data_nascimento,
+                sexo,
+                cor
+            )
+            VALUES
+            (
+                @id,
+                @nome,
+                @email,
+                @turma,
+                @nascimento,
+                @sexo,
+                @cor
+            );
             """;
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
@@ -62,8 +95,17 @@ public sealed class AlunoRepository(Database database)
     public async Task<bool> Atualizar(Aluno aluno, CancellationToken cancellationToken = default)
     {
         const string sql = """
-            UPDATE alunos SET nome=@nome,email=@email,turma_id=@turma,
-                data_nascimento=@nascimento,sexo=@sexo,cor=@cor WHERE id=@id;
+            UPDATE
+                alunos
+            SET
+                nome = @nome,
+                email = @email,
+                turma_id = @turma,
+                data_nascimento = @nascimento,
+                sexo = @sexo,
+                cor = @cor
+            WHERE
+                id = @id;
             """;
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
@@ -76,9 +118,16 @@ public sealed class AlunoRepository(Database database)
 
     public async Task<bool> Excluir(Guid id, CancellationToken cancellationToken = default)
     {
+        const string sql = """
+            DELETE FROM
+                alunos
+            WHERE
+                id = @id;
+            """;
+
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
 
-        await using var command = new NpgsqlCommand("DELETE FROM alunos WHERE id=@id;", connection);
+        await using var command = new NpgsqlCommand(sql, connection);
 
         command.Parameters.AddWithValue("id", id);
 
@@ -87,7 +136,18 @@ public sealed class AlunoRepository(Database database)
 
     public async Task<bool> EmailExiste(string email, Guid? ignorarId, CancellationToken cancellationToken = default)
     {
-        const string sql = "SELECT EXISTS(SELECT 1 FROM alunos WHERE lower(email)=lower(@email) AND (@id IS NULL OR id<>@id));";
+        const string sql = """
+            SELECT EXISTS
+            (
+                SELECT
+                    1
+                FROM
+                    alunos
+                WHERE
+                    lower(email) = lower(@email)
+                    AND (@id IS NULL OR id <> @id)
+            );
+            """;
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
 
