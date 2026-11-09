@@ -13,4 +13,11 @@
     <PackageReference Include="Npgsql" Version="10.0.2" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Remove="EduControl.Server.Tests/**/*.cs" />
+    <Content Remove="EduControl.Server.Tests/**" />
+    <EmbeddedResource Remove="EduControl.Server.Tests/**" />
+    <None Remove="EduControl.Server.Tests/**" />
+  </ItemGroup>
+
 </Project>

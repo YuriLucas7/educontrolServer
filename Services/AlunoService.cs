@@ -87,12 +87,12 @@ public sealed class AlunoService(
 
     private async Task Validate(AlunoRequisicao request, Guid? id, CancellationToken cancellationToken)
     {
-        if (request.Nome.Trim().Length is < 3 or > 100)
+        if (string.IsNullOrWhiteSpace(request.Nome) || request.Nome.Trim().Length is < 3 or > 100)
         {
             AddError(nameof(request.Nome), "Informe um nome entre 3 e 100 caracteres.");
         }
 
-        if (!new EmailAddressAttribute().IsValid(request.Email))
+        if (string.IsNullOrWhiteSpace(request.Email) || !new EmailAddressAttribute().IsValid(request.Email))
         {
             AddError(nameof(request.Email), "Informe um e-mail válido.");
         }

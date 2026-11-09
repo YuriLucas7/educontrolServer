@@ -24,7 +24,8 @@ public sealed class LancamentoRepository(Database database)
             l.justificativa,
             l.justificativa_reabertura,
             rev.nome,
-            l.revisado_em
+            l.revisado_em,
+            l.criado_por
         FROM
             lancamentos AS l
         INNER JOIN
@@ -52,7 +53,7 @@ public sealed class LancamentoRepository(Database database)
 
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
-        while (await reader.ReadAsync(cancellationToken)) result.Add(Map(reader));
+        while (await reader.ReadAsync(cancellationToken)) result.Add(LancamentoMapper.Map(reader));
 
         return result;
     }
@@ -69,7 +70,7 @@ public sealed class LancamentoRepository(Database database)
 
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
-        return await reader.ReadAsync(cancellationToken) ? Map(reader) : null;
+        return await reader.ReadAsync(cancellationToken) ? LancamentoMapper.Map(reader) : null;
     }
 
     public async Task<Guid> Criar(Lancamento lancamento, Guid usuarioId, CancellationToken cancellationToken = default)
@@ -119,7 +120,7 @@ public sealed class LancamentoRepository(Database database)
         return lancamento.Id;
     }
 
-    public async Task<bool> Atualizar(Lancamento lancamento, CancellationToken cancellationToken = default)
+    public async Task<bool> Atualizar(Lancamento lancamento, Guid usuarioId, CancellationToken cancellationToken = default)
     {
         const string sql = """
             UPDATE
@@ -141,6 +142,7 @@ public sealed class LancamentoRepository(Database database)
                 atualizado_em = now()
             WHERE
                 id = @id
+                AND criado_por = @usuario
                 AND status IN ('Rascunho', 'Devolvido');
             """;
 
@@ -148,11 +150,12 @@ public sealed class LancamentoRepository(Database database)
 
         await using var command = new NpgsqlCommand(sql, connection);
         Bind(command, lancamento);
+        command.Parameters.AddWithValue("usuario", usuarioId);
 
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 
-    public async Task<bool> Enviar(Guid id, CancellationToken cancellationToken = default)
+    public async Task<bool> Enviar(Guid id, Guid usuarioId, CancellationToken cancellationToken = default)
     {
         const string sql = """
             UPDATE
@@ -164,10 +167,11 @@ public sealed class LancamentoRepository(Database database)
                 atualizado_em = now()
             WHERE
                 id = @id
+                AND criado_por = @usuario
                 AND status IN ('Rascunho', 'Devolvido');
             """;
 
-        return await ExecuteTransition(id, sql, null, null, cancellationToken);
+        return await ExecuteTransition(id, sql, usuarioId, null, cancellationToken);
     }
 
     public Task<bool> Aprovar(Guid id, Guid revisorId, CancellationToken cancellationToken = default) =>
@@ -231,13 +235,14 @@ public sealed class LancamentoRepository(Database database)
             justificativa,
             cancellationToken);
 
-    public async Task<bool> Excluir(Guid id, CancellationToken cancellationToken = default)
+    public async Task<bool> Excluir(Guid id, Guid usuarioId, CancellationToken cancellationToken = default)
     {
         const string sql = """
             DELETE FROM
                 lancamentos
             WHERE
                 id = @id
+                AND criado_por = @usuario
                 AND status = 'Rascunho';
             """;
 
@@ -246,6 +251,7 @@ public sealed class LancamentoRepository(Database database)
         await using var command = new NpgsqlCommand(sql, connection);
 
         command.Parameters.AddWithValue("id", id);
+        command.Parameters.AddWithValue("usuario", usuarioId);
 
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
@@ -277,24 +283,4 @@ public sealed class LancamentoRepository(Database database)
         command.Parameters.AddWithValue("status", item.Status.ToString());
     }
 
-    private static Lancamento Map(NpgsqlDataReader reader) => new()
-    {
-        Id = reader.GetGuid(0),
-        AlunoId = reader.GetGuid(1),
-        Aluno = reader.GetString(2),
-        AtividadeId = reader.GetGuid(3),
-        Atividade = reader.GetString(4),
-        TurmaId = reader.GetGuid(5),
-        Turma = reader.GetString(6),
-        Disciplina = reader.GetString(7),
-        Periodo = reader.GetString(8),
-        Nota = reader.GetDecimal(9),
-        Faltas = reader.GetInt32(10),
-        Status = Enum.Parse<StatusLancamento>(reader.GetString(11)),
-        EnviadoEm = reader.IsDBNull(12) ? null : reader.GetFieldValue<DateTimeOffset>(12),
-        Justificativa = reader.IsDBNull(13) ? null : reader.GetString(13),
-        JustificativaReabertura = reader.IsDBNull(14) ? null : reader.GetString(14),
-        RevisadoPor = reader.IsDBNull(15) ? null : reader.GetString(15),
-        RevisadoEm = reader.IsDBNull(16) ? null : reader.GetFieldValue<DateTimeOffset>(16)
-    };
 }

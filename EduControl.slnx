@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="EduControl.Server.csproj" />
+  <Project Path="EduControl.Server.Tests/EduControl.Server.Tests.csproj" />
 </Solution>

@@ -26,8 +26,12 @@ public sealed class ApiExceptionMiddleware(RequestDelegate next, ILogger<ApiExce
             ForbiddenException ex => (HttpStatusCode.Forbidden, new { message = ex.Message }),
             UnauthorizedException ex => (HttpStatusCode.Unauthorized, new { message = ex.Message }),
             ConflictException ex => (HttpStatusCode.Conflict, new { message = ex.Message }),
+            PostgresException ex when ex.SqlState == PostgresErrorCodes.UniqueViolation =>
+                (HttpStatusCode.Conflict, new { message = "Já existe um registro com os mesmos dados." }),
             PostgresException ex when ex.SqlState == PostgresErrorCodes.ForeignKeyViolation =>
                 (HttpStatusCode.Conflict, new { message = "O registro possui vínculos e não pode ser removido." }),
+            PostgresException ex when ex.SqlState is PostgresErrorCodes.CheckViolation or PostgresErrorCodes.NotNullViolation =>
+                (HttpStatusCode.BadRequest, new { message = "Os dados enviados são inválidos." }),
             _ => (HttpStatusCode.InternalServerError, new { message = "Ocorreu um erro interno no servidor." })
         };
 

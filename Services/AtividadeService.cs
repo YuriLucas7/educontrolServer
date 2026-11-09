@@ -48,9 +48,9 @@ public sealed class AtividadeService(
         var item = Map(id, request, current.CriadaPor);
         item.Status = current.Status;
 
-        if (!await repository.Atualizar(item, cancellationToken))
+        if (!await repository.Atualizar(item, user.Id, cancellationToken))
         {
-            throw new NotFoundException("Atividade não encontrada.");
+            throw new ForbiddenException("Somente o professor que criou a atividade pode editá-la.");
         }
 
         await auditoria.Registrar(user.Id, "Atividade", id, "Atualizada", cancellationToken: cancellationToken);
@@ -78,9 +78,9 @@ public sealed class AtividadeService(
 
         try
         {
-            if (!await repository.Excluir(id, cancellationToken))
+            if (!await repository.Excluir(id, user.Id, cancellationToken))
             {
-                throw new NotFoundException("Atividade não encontrada.");
+                throw new ForbiddenException("Somente o professor que criou a atividade pode excluí-la.");
             }
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation)
@@ -93,12 +93,12 @@ public sealed class AtividadeService(
 
     private async Task Validate(AtividadeRequisicao request, CurrentUser user, CancellationToken cancellationToken)
     {
-        if (request.Titulo.Trim().Length is < 3 or > 120)
+        if (string.IsNullOrWhiteSpace(request.Titulo) || request.Titulo.Trim().Length is < 3 or > 120)
         {
             AddError(nameof(request.Titulo), "Informe um título entre 3 e 120 caracteres.");
         }
 
-        if (request.Disciplina.Trim().Length is < 2 or > 80)
+        if (string.IsNullOrWhiteSpace(request.Disciplina) || request.Disciplina.Trim().Length is < 2 or > 80)
         {
             AddError(nameof(request.Disciplina), "Informe uma disciplina válida.");
         }

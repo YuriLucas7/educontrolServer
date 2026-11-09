@@ -9,9 +9,11 @@ public static class TurmaController
     {
         var group = app.MapGroup("/api/classes").WithTags("Turmas").RequireAuthorization();
 
-        group.MapGet("/", async (TurmaService service, CancellationToken ct) => Results.Ok(await service.Listar(ct)));
+        group.MapGet("/", async (HttpContext context, TurmaService service, CancellationToken ct) =>
+            Results.Ok(await service.Listar(new CurrentUser(context.User), ct)));
 
-        group.MapGet("/{id:guid}", async (Guid id, TurmaService service, CancellationToken ct) => Results.Ok(await service.Obter(id, ct)));
+        group.MapGet("/{id:guid}", async (Guid id, HttpContext context, TurmaService service, CancellationToken ct) =>
+            Results.Ok(await service.Obter(id, new CurrentUser(context.User), ct)));
 
         group.MapPost("/", async (TurmaRequisicao request, HttpContext context, TurmaService service, CancellationToken ct) =>
         {

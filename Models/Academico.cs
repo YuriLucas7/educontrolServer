@@ -35,6 +35,7 @@ public class Lancamento
     public string? JustificativaReabertura { get; set; }
     public string? RevisadoPor { get; set; }
     public DateTimeOffset? RevisadoEm { get; set; }
+    public Guid CriadoPor { get; set; }
 }
 
 public class Recuperacao

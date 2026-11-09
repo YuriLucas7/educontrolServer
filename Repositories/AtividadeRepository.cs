@@ -104,7 +104,7 @@ public sealed class AtividadeRepository(Database database)
         return atividade.Id;
     }
 
-    public async Task<bool> Atualizar(Atividade atividade, CancellationToken cancellationToken = default)
+    public async Task<bool> Atualizar(Atividade atividade, Guid usuarioId, CancellationToken cancellationToken = default)
     {
         const string sql = """
             UPDATE
@@ -120,13 +120,15 @@ public sealed class AtividadeRepository(Database database)
                 tom = @tom,
                 atualizada_em = now()
             WHERE
-                id = @id;
+                id = @id
+                AND criada_por = @usuario;
             """;
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
 
         await using var command = new NpgsqlCommand(sql, connection);
         Bind(command, atividade);
+        command.Parameters.AddWithValue("usuario", usuarioId);
 
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
@@ -153,13 +155,14 @@ public sealed class AtividadeRepository(Database database)
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 
-    public async Task<bool> Excluir(Guid id, CancellationToken cancellationToken = default)
+    public async Task<bool> Excluir(Guid id, Guid usuarioId, CancellationToken cancellationToken = default)
     {
         const string sql = """
             DELETE FROM
                 atividades
             WHERE
-                id = @id;
+                id = @id
+                AND criada_por = @usuario;
             """;
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
@@ -167,6 +170,7 @@ public sealed class AtividadeRepository(Database database)
         await using var command = new NpgsqlCommand(sql, connection);
 
         command.Parameters.AddWithValue("id", id);
+        command.Parameters.AddWithValue("usuario", usuarioId);
 
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }

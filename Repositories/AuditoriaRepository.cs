@@ -5,7 +5,9 @@ using NpgsqlTypes;
 
 namespace EduControl.Server.Repositories;
 
-public sealed class AuditoriaRepository(Database database)
+public sealed class AuditoriaRepository(
+    Database database,
+    ILogger<AuditoriaRepository> logger)
 {
     public async Task Registrar(Guid? usuarioId, string entidade, Guid? entidadeId, string acao, object? detalhes = null, CancellationToken cancellationToken = default)
     {
@@ -40,6 +42,13 @@ public sealed class AuditoriaRepository(Database database)
         command.Parameters.AddWithValue("acao", acao);
         command.Parameters.AddWithValue("detalhes", NpgsqlDbType.Jsonb, detalhes is null ? DBNull.Value : JsonSerializer.Serialize(detalhes));
 
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        try
+        {
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Não foi possível registrar a auditoria de {Entidade} {EntidadeId}", entidade, entidadeId);
+        }
     }
 }

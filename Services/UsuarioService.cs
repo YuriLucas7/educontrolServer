@@ -69,7 +69,7 @@ public sealed class UsuarioService(
 
     public async Task AtualizarPerfil(Guid id, PerfilAtualizacaoRequisicao request, CancellationToken cancellationToken = default)
     {
-        if (request.Nome.Trim().Length is < 3 or > 100)
+        if (string.IsNullOrWhiteSpace(request.Nome) || request.Nome.Trim().Length is < 3 or > 100)
         {
             AddError(nameof(request.Nome), "Informe um nome entre 3 e 100 caracteres.");
         }
@@ -107,21 +107,26 @@ public sealed class UsuarioService(
         await auditoria.Registrar(actorId, "Usuario", id, "Excluído", cancellationToken: cancellationToken);
     }
 
-    private void Validate(string email, string nome, string senha, CargoUsuario cargo, IReadOnlyList<Guid>? turmaIds)
+    private void Validate(string? email, string? nome, string? senha, CargoUsuario cargo, IReadOnlyList<Guid>? turmaIds)
     {
-        if (!new EmailAddressAttribute().IsValid(email))
+        if (string.IsNullOrWhiteSpace(email) || !new EmailAddressAttribute().IsValid(email))
         {
             AddError(nameof(email), "Informe um e-mail válido.");
         }
 
-        if (nome.Trim().Length is < 3 or > 100)
+        if (string.IsNullOrWhiteSpace(nome) || nome.Trim().Length is < 3 or > 100)
         {
             AddError(nameof(nome), "Informe um nome entre 3 e 100 caracteres.");
         }
 
-        if (senha.Length < 8)
+        if (string.IsNullOrEmpty(senha) || senha.Length < 8)
         {
             AddError(nameof(senha), "A senha deve ter pelo menos 8 caracteres.");
+        }
+
+        if (!Enum.IsDefined(cargo))
+        {
+            AddError(nameof(cargo), "Informe um cargo válido.");
         }
 
         if (cargo == CargoUsuario.Professor && (turmaIds is null || turmaIds.Count == 0))

@@ -11,6 +11,9 @@ public sealed class AuthService(
 {
     public async Task<Usuario> Authenticate(LoginRequisicao request, CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
+            throw new UnauthorizedException("E-mail ou senha incorretos.");
+
         var email = request.Email.Trim().ToLowerInvariant();
         var user = await usuarios.ObterPorEmail(email, cancellationToken);
 

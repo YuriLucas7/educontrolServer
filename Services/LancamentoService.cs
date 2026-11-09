@@ -51,10 +51,11 @@ public sealed class LancamentoService(
     {
         AccessService.RequireProfessor(user);
 
-        await Obter(id, user, cancellationToken);
+        var current = await Obter(id, user, cancellationToken);
+        EnsureOwner(current, user);
         var item = await Build(id, request, user, cancellationToken);
 
-        if (!await repository.Atualizar(item, cancellationToken))
+        if (!await repository.Atualizar(item, user.Id, cancellationToken))
             throw new ConflictException("Somente lançamentos em rascunho ou devolvidos podem ser editados.");
 
         if (item.Status == StatusLancamento.Pendente)
@@ -67,8 +68,9 @@ public sealed class LancamentoService(
     {
         AccessService.RequireProfessor(user);
         var item = await Obter(id, user, cancellationToken);
+        EnsureOwner(item, user);
 
-        if (!await repository.Enviar(id, cancellationToken))
+        if (!await repository.Enviar(id, user.Id, cancellationToken))
             throw new ConflictException("Somente lançamentos em rascunho ou devolvidos podem ser enviados.");
         await NotifySubmitted(item, cancellationToken);
 
@@ -114,9 +116,10 @@ public sealed class LancamentoService(
     {
         AccessService.RequireProfessor(user);
 
-        await Obter(id, user, cancellationToken);
+        var item = await Obter(id, user, cancellationToken);
+        EnsureOwner(item, user);
 
-        if (!await repository.Excluir(id, cancellationToken))
+        if (!await repository.Excluir(id, user.Id, cancellationToken))
             throw new ConflictException("Somente lançamentos em rascunho podem ser excluídos.");
 
         await auditoria.Registrar(user.Id, "Lancamento", id, "Excluído", cancellationToken: cancellationToken);
@@ -171,10 +174,16 @@ public sealed class LancamentoService(
 
     private void ValidateReason(string reason)
     {
-        if (reason.Trim().Length is < 8 or > 500)
+        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length is < 8 or > 500)
             AddError(nameof(reason), "A justificativa deve ter entre 8 e 500 caracteres.");
 
         ThrowIfInvalid();
+    }
+
+    private static void EnsureOwner(Lancamento item, CurrentUser user)
+    {
+        if (item.CriadoPor != user.Id)
+            throw new ForbiddenException("Somente o professor responsável pode alterar este lançamento.");
     }
 
     private Task NotifySubmitted(Lancamento item, CancellationToken cancellationToken) =>
@@ -182,6 +191,6 @@ public sealed class LancamentoService(
             "Lançamento enviado para aprovação", $"{item.Disciplina} · {item.Periodo}.", cancellationToken);
 
     private Task NotifyTeachers(Guid id, string message, CancellationToken cancellationToken) =>
-        notificacoes.CriarParaCargo(CargoUsuario.Professor, $"grade.reviewed:{id}:{DateTimeOffset.UtcNow:O}",
+        notificacoes.CriarParaResponsavelDoLancamento(id, $"grade.reviewed:{id}:{DateTimeOffset.UtcNow:O}",
             "Revisão de lançamento", message, cancellationToken);
 }

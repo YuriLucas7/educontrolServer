@@ -4,7 +4,9 @@ using Npgsql;
 
 namespace EduControl.Server.Repositories;
 
-public sealed class NotificacaoRepository(Database database)
+public sealed class NotificacaoRepository(
+    Database database,
+    ILogger<NotificacaoRepository> logger)
 {
     public async Task<List<Notificacao>> Listar(Guid usuarioId, CancellationToken cancellationToken = default)
     {
@@ -83,7 +85,7 @@ public sealed class NotificacaoRepository(Database database)
         command.Parameters.AddWithValue("titulo", titulo);
         command.Parameters.AddWithValue("mensagem", mensagem);
 
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await ExecuteNotification(command, cancellationToken);
     }
 
     public async Task Criar(Guid usuarioId, string chave, string titulo, string mensagem, CancellationToken cancellationToken = default)
@@ -119,7 +121,47 @@ public sealed class NotificacaoRepository(Database database)
         command.Parameters.AddWithValue("titulo", titulo);
         command.Parameters.AddWithValue("mensagem", mensagem);
 
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await ExecuteNotification(command, cancellationToken);
+    }
+
+    public async Task CriarParaResponsavelDoLancamento(
+        Guid lancamentoId,
+        string chave,
+        string titulo,
+        string mensagem,
+        CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            INSERT INTO notificacoes
+            (
+                id,
+                usuario_id,
+                chave_evento,
+                titulo,
+                mensagem
+            )
+            SELECT
+                gen_random_uuid(),
+                criado_por,
+                @chave,
+                @titulo,
+                @mensagem
+            FROM
+                lancamentos
+            WHERE
+                id = @lancamento
+            ON CONFLICT
+                (usuario_id, chave_evento)
+            DO NOTHING;
+            """;
+
+        await using var connection = await database.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        command.Parameters.AddWithValue("lancamento", lancamentoId);
+        command.Parameters.AddWithValue("chave", chave);
+        command.Parameters.AddWithValue("titulo", titulo);
+        command.Parameters.AddWithValue("mensagem", mensagem);
+        await ExecuteNotification(command, cancellationToken);
     }
 
     public Task<bool> MarcarLida(Guid usuarioId, Guid id, CancellationToken cancellationToken = default) =>
@@ -174,5 +216,17 @@ public sealed class NotificacaoRepository(Database database)
         if (id.HasValue) command.Parameters.AddWithValue("id", id.Value);
 
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
+    }
+
+    private async Task ExecuteNotification(NpgsqlCommand command, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Não foi possível criar uma notificação.");
+        }
     }
 }

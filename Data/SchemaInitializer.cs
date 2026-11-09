@@ -6,10 +6,56 @@ public sealed class SchemaInitializer(NpgsqlDataSource dataSource)
 {
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
-        await using var command = dataSource.CreateCommand(SchemaSql);
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await using (var history = new NpgsqlCommand(MigrationHistorySql, connection, transaction))
+        {
+            await history.ExecuteNonQueryAsync(cancellationToken);
+        }
 
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await using (var applied = new NpgsqlCommand(
+            "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = @version);",
+            connection,
+            transaction))
+        {
+            applied.Parameters.AddWithValue("version", SchemaVersion);
+
+            if ((bool)(await applied.ExecuteScalarAsync(cancellationToken) ?? false))
+            {
+                await transaction.CommitAsync(cancellationToken);
+
+                return;
+            }
+        }
+
+        await using (var command = new NpgsqlCommand(SchemaSql, connection, transaction))
+        {
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await using (var record = new NpgsqlCommand(
+            "INSERT INTO schema_migrations (version, description) VALUES (@version, @description);",
+            connection,
+            transaction))
+        {
+            record.Parameters.AddWithValue("version", SchemaVersion);
+            record.Parameters.AddWithValue("description", "Esquema inicial do EduControl");
+            await record.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
     }
+
+    private const int SchemaVersion = 1;
+
+    private const string MigrationHistorySql = """
+        CREATE TABLE IF NOT EXISTS schema_migrations
+        (
+            version integer PRIMARY KEY,
+            description varchar(200) NOT NULL,
+            applied_at timestamptz NOT NULL DEFAULT now()
+        );
+        """;
 
     private const string SchemaSql = """
         CREATE TABLE IF NOT EXISTS usuarios (

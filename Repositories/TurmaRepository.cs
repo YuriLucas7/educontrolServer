@@ -6,9 +6,9 @@ namespace EduControl.Server.Repositories;
 
 public sealed class TurmaRepository(Database database)
 {
-    public async Task<List<Turma>> Listar(CancellationToken cancellationToken = default)
+    public async Task<List<Turma>> Listar(IReadOnlySet<Guid>? ids, CancellationToken cancellationToken = default)
     {
-        const string sql = """
+        const string select = """
             SELECT
                 id,
                 nome,
@@ -17,16 +17,18 @@ public sealed class TurmaRepository(Database database)
                 ativa
             FROM
                 turmas
-            ORDER BY
-                ano,
-                nome;
             """;
+        var sql = select
+            + (ids is null ? "" : "\nWHERE id = ANY(@ids)")
+            + "\nORDER BY ano, nome;";
 
         var result = new List<Turma>();
 
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
 
         await using var command = new NpgsqlCommand(sql, connection);
+
+        if (ids is not null) command.Parameters.AddWithValue("ids", ids.ToArray());
 
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 

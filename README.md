@@ -25,6 +25,8 @@ Backend do EduControl desenvolvido em ASP.NET Core 10 e PostgreSQL. A estrutura 
 
 A API cria as tabelas e os dados demonstrativos automaticamente na primeira execução.
 
+Como alternativa, abra `database.sql` no DBeaver. Execute somente a primeira linha conectado ao banco `postgres`; ela cria `educontrol_db`. Depois, conecte-se a `educontrol_db` e execute o restante do arquivo a partir de `BEGIN`.
+
 ## Configuração
 
 A conexão padrão está em `appsettings.json`:
@@ -33,7 +35,7 @@ A conexão padrão está em `appsettings.json`:
 Host=localhost;Port=5432;Database=educontrol_db;Username=postgres;Password=postgres
 ```
 
-Em ambientes reais, não grave a senha no repositório. Configure-a com variável de ambiente:
+A senha local fica somente em `appsettings.Development.json`. Em outros ambientes, configure a conexão com variável de ambiente:
 
 ```powershell
 $env:ConnectionStrings__DefaultConnection="Host=...;Database=...;Username=...;Password=..."
@@ -57,7 +59,7 @@ VITE_AUTH_MODE=api
 VITE_AUTH_API_URL=http://localhost:5081
 ```
 
-O frontend atual já utiliza os endpoints de autenticação. Os demais módulos ainda precisam trocar o `localStorage` pelos endpoints desta API.
+No modo `api`, o frontend utiliza os endpoints de autenticação, perfil, turmas, alunos, atividades, notas, recuperações e notificações.
 
 ## Endpoints principais
 
@@ -85,6 +87,14 @@ O frontend atual já utiliza os endpoints de autenticação. Os demais módulos 
 - Transições de aprovação são validadas no servidor.
 - Exclusões que deixariam registros órfãos são bloqueadas.
 - Ações relevantes são registradas na tabela de auditoria.
+- Professores somente alteram atividades e lançamentos criados por eles.
+- Notificações de revisão são enviadas ao professor responsável.
+
+## Testes
+
+```powershell
+dotnet test EduControl.slnx
+```
 
 ## Estrutura
 
@@ -95,4 +105,6 @@ Models/        Entidades, enums e contratos
 Repositories/  Consultas SQL parametrizadas
 Services/      Regras de negócio e autorização
 Validations/   Erros e middleware de exceções
+database.sql   Esquema completo e dados demonstrativos
+EduControl.Server.Tests/ Testes automatizados
 ```

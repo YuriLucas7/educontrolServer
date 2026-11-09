@@ -5,12 +5,23 @@ using Npgsql;
 
 namespace EduControl.Server.Services;
 
-public sealed class TurmaService(TurmaRepository repository, AuditoriaRepository auditoria) : BaseService
+public sealed class TurmaService(
+    TurmaRepository repository,
+    AccessService access,
+    AuditoriaRepository auditoria) : BaseService
 {
-    public Task<List<Turma>> Listar(CancellationToken cancellationToken = default) => repository.Listar(cancellationToken);
+    public async Task<List<Turma>> Listar(CurrentUser user, CancellationToken cancellationToken = default) =>
+        await repository.Listar(await access.VisibleClasses(user, cancellationToken), cancellationToken);
 
-    public async Task<Turma> Obter(Guid id, CancellationToken cancellationToken = default) =>
-        await repository.Obter(id, cancellationToken) ?? throw new NotFoundException("Turma não encontrada.");
+    public async Task<Turma> Obter(Guid id, CurrentUser user, CancellationToken cancellationToken = default)
+    {
+        var turma = await repository.Obter(id, cancellationToken)
+            ?? throw new NotFoundException("Turma não encontrada.");
+
+        await access.EnsureClass(user, id, cancellationToken);
+
+        return turma;
+    }
 
     public async Task<Guid> Criar(TurmaRequisicao request, Guid actorId, CancellationToken cancellationToken = default)
     {
@@ -72,7 +83,7 @@ public sealed class TurmaService(TurmaRepository repository, AuditoriaRepository
 
     private void Validate(TurmaRequisicao request)
     {
-        if (request.Nome.Trim().Length is < 2 or > 50)
+        if (string.IsNullOrWhiteSpace(request.Nome) || request.Nome.Trim().Length is < 2 or > 50)
         {
             AddError(nameof(request.Nome), "Informe um nome entre 2 e 50 caracteres.");
         }
@@ -82,7 +93,7 @@ public sealed class TurmaService(TurmaRepository repository, AuditoriaRepository
             AddError(nameof(request.Ano), "Informe um ano entre 1 e 12.");
         }
 
-        if (request.Identificador.Trim().Length is < 1 or > 10)
+        if (string.IsNullOrWhiteSpace(request.Identificador) || request.Identificador.Trim().Length is < 1 or > 10)
         {
             AddError(nameof(request.Identificador), "Informe um identificador válido.");
         }

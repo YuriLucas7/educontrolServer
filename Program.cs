@@ -14,7 +14,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
-    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
 });
 builder.Services.AddOpenApi();
 
@@ -50,7 +50,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.Name = "educontrol.session";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
-        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+            ? CookieSecurePolicy.SameAsRequest
+            : CookieSecurePolicy.Always;
         options.SlidingExpiration = true;
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.Events.OnRedirectToLogin = context =>
@@ -113,7 +115,10 @@ if (builder.Configuration.GetValue("Database:InitializeOnStartup", true))
 {
     await app.Services.GetRequiredService<SchemaInitializer>().InitializeAsync();
 
-    await app.Services.GetRequiredService<SeedInitializer>().SeedAsync();
+    if (builder.Configuration.GetValue("Database:SeedDemoData", false))
+    {
+        await app.Services.GetRequiredService<SeedInitializer>().SeedAsync();
+    }
 }
 await app.RunAsync();
 
