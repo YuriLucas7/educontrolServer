@@ -1,5 +1,4 @@
 using System.Text.Json;
-using EduControl.Server.Data;
 using Npgsql;
 using NpgsqlTypes;
 

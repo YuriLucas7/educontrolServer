@@ -1,4 +1,3 @@
-using EduControl.Server.Data;
 using EduControl.Server.Models;
 using Npgsql;
 

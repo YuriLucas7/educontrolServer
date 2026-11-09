@@ -1,6 +1,6 @@
 using Npgsql;
 
-namespace EduControl.Server.Data;
+namespace EduControl.Server.Repositories;
 
 public sealed class Database(NpgsqlDataSource dataSource)
 {

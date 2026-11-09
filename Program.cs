@@ -1,7 +1,6 @@
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using EduControl.Server.Controllers;
-using EduControl.Server.Data;
 using EduControl.Server.Models;
 using EduControl.Server.Repositories;
 using EduControl.Server.Services;
@@ -22,8 +21,6 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
     ?? throw new InvalidOperationException("A conexão DefaultConnection não foi configurada.");
 builder.Services.AddSingleton(NpgsqlDataSource.Create(connectionString));
 builder.Services.AddSingleton<Database>();
-builder.Services.AddSingleton<SchemaInitializer>();
-builder.Services.AddSingleton<SeedInitializer>();
 builder.Services.AddSingleton<IPasswordHasher<Usuario>, PasswordHasher<Usuario>>();
 
 builder.Services.AddScoped<UsuarioRepository>();
@@ -111,15 +108,6 @@ app.MapLancamentoEndpoints();
 app.MapRecuperacaoEndpoints();
 app.MapNotificacaoEndpoints();
 
-if (builder.Configuration.GetValue("Database:InitializeOnStartup", true))
-{
-    await app.Services.GetRequiredService<SchemaInitializer>().InitializeAsync();
-
-    if (builder.Configuration.GetValue("Database:SeedDemoData", false))
-    {
-        await app.Services.GetRequiredService<SeedInitializer>().SeedAsync();
-    }
-}
 await app.RunAsync();
 
 public partial class Program;
