@@ -17,6 +17,13 @@ CREATE TABLE IF NOT EXISTS schema_migrations
     applied_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS data_protection_keys
+(
+    friendly_name varchar(200) PRIMARY KEY,
+    xml text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS usuarios
 (
     id uuid PRIMARY KEY,

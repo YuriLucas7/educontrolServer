@@ -6,6 +6,9 @@ using EduControl.Server.Repositories;
 using EduControl.Server.Services;
 using EduControl.Server.Validations;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.AspNetCore.Identity;
 using Npgsql;
 
@@ -22,6 +25,10 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 builder.Services.AddSingleton(NpgsqlDataSource.Create(connectionString));
 builder.Services.AddSingleton<Database>();
 builder.Services.AddSingleton<IPasswordHasher<Usuario>, PasswordHasher<Usuario>>();
+builder.Services.AddSingleton<IXmlRepository, PostgresDataProtectionKeyRepository>();
+builder.Services.AddOptions<KeyManagementOptions>()
+    .Configure<IXmlRepository>((options, repository) => options.XmlRepository = repository);
+builder.Services.AddDataProtection().SetApplicationName("EduControl.Server");
 
 builder.Services.AddScoped<UsuarioRepository>();
 builder.Services.AddScoped<TurmaRepository>();
@@ -46,7 +53,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     {
         options.Cookie.Name = "educontrol.session";
         options.Cookie.HttpOnly = true;
-        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SameSite = SameSiteMode.None;
         options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
             ? CookieSecurePolicy.SameAsRequest
             : CookieSecurePolicy.Always;
