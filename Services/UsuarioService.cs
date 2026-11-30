@@ -93,6 +93,36 @@ public sealed class UsuarioService(
             throw new NotFoundException("Usuário não encontrado.");
     }
 
+    public async Task AtualizarSenha(Guid id, SenhaAtualizacaoRequisicao request, CancellationToken cancellationToken = default)
+    {
+        var user = await repository.Obter(id, cancellationToken)
+            ?? throw new NotFoundException("Usuário não encontrado.");
+
+        if (string.IsNullOrWhiteSpace(request.SenhaAtual) ||
+            passwordHasher.VerifyHashedPassword(user, user.SenhaHash, request.SenhaAtual) == PasswordVerificationResult.Failed)
+        {
+            AddError(nameof(request.SenhaAtual), "A senha atual está incorreta.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.NovaSenha) || request.NovaSenha.Length is < 8 or > 128)
+        {
+            AddError(nameof(request.NovaSenha), "A nova senha deve ter entre 8 e 128 caracteres.");
+        }
+
+        if (request.NovaSenha == request.SenhaAtual)
+        {
+            AddError(nameof(request.NovaSenha), "A nova senha deve ser diferente da senha atual.");
+        }
+
+        ThrowIfInvalid();
+        var newHash = passwordHasher.HashPassword(user, request.NovaSenha);
+
+        if (!await repository.AtualizarSenha(id, newHash, cancellationToken))
+            throw new NotFoundException("Usuário não encontrado.");
+
+        await auditoria.Registrar(id, "Usuario", id, "Senha alterada", cancellationToken: cancellationToken);
+    }
+
     public async Task Excluir(Guid id, Guid actorId, CancellationToken cancellationToken = default)
     {
         if (id == actorId)

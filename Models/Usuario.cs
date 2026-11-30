@@ -43,3 +43,7 @@ public record PerfilAtualizacaoRequisicao(
     string Nome,
     string? Sexo,
     DateOnly? DataNascimento);
+
+public record SenhaAtualizacaoRequisicao(
+    string SenhaAtual,
+    string NovaSenha);

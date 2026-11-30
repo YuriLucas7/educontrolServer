@@ -31,6 +31,9 @@ public static class AuthController
         group.MapPut("/profile", UpdateProfile).RequireAuthorization()
             .WithSummary("Atualiza o perfil do usuário atual");
 
+        group.MapPut("/password", UpdatePassword).RequireAuthorization()
+            .WithSummary("Altera a senha do usuário atual");
+
         return app;
     }
 
@@ -74,5 +77,16 @@ public static class AuthController
         await service.AtualizarPerfil(new CurrentUser(context.User).Id, request, cancellationToken);
 
         return Results.Ok(new { message = "Perfil atualizado com sucesso." });
+    }
+
+    private static async Task<IResult> UpdatePassword(
+        SenhaAtualizacaoRequisicao request,
+        HttpContext context,
+        UsuarioService service,
+        CancellationToken cancellationToken)
+    {
+        await service.AtualizarSenha(new CurrentUser(context.User).Id, request, cancellationToken);
+
+        return Results.Ok(new { message = "Senha alterada com sucesso." });
     }
 }

@@ -3,7 +3,7 @@ using Npgsql;
 
 namespace EduControl.Server.Repositories;
 
-public sealed class UsuarioRepository(Database database)
+public sealed partial class UsuarioRepository(Database database)
 {
     public async Task<Usuario?> ObterPorEmail(string email, CancellationToken cancellationToken = default)
     {
@@ -31,7 +31,7 @@ public sealed class UsuarioRepository(Database database)
 
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
-        return await reader.ReadAsync(cancellationToken) ? Map(reader) : null;
+        return await reader.ReadAsync(cancellationToken) ? UsuarioMapper.Map(reader) : null;
     }
 
     public async Task<Usuario?> Obter(Guid id, CancellationToken cancellationToken = default)
@@ -60,7 +60,7 @@ public sealed class UsuarioRepository(Database database)
 
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
-        return await reader.ReadAsync(cancellationToken) ? Map(reader) : null;
+        return await reader.ReadAsync(cancellationToken) ? UsuarioMapper.Map(reader) : null;
     }
 
     public async Task<List<Usuario>> Listar(CancellationToken cancellationToken = default)
@@ -89,7 +89,7 @@ public sealed class UsuarioRepository(Database database)
 
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
-        while (await reader.ReadAsync(cancellationToken)) result.Add(Map(reader));
+        while (await reader.ReadAsync(cancellationToken)) result.Add(UsuarioMapper.Map(reader));
 
         return result;
     }
@@ -283,16 +283,4 @@ public sealed class UsuarioRepository(Database database)
         }
     }
 
-    private static Usuario Map(NpgsqlDataReader reader) => new()
-    {
-        Id = reader.GetGuid(0),
-        Email = reader.GetString(1),
-        Nome = reader.GetString(2),
-        SenhaHash = reader.GetString(3),
-        Cargo = Enum.Parse<CargoUsuario>(reader.GetString(4)),
-        Sexo = reader.IsDBNull(5) ? null : reader.GetString(5),
-        DataNascimento = reader.IsDBNull(6) ? null : reader.GetFieldValue<DateOnly>(6),
-        Ativo = reader.GetBoolean(7),
-        CriadoEm = reader.GetFieldValue<DateTimeOffset>(8)
-    };
 }
