@@ -63,12 +63,14 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     {
         options.Cookie.Name = "educontrol.session";
         options.Cookie.HttpOnly = true;
+        options.Cookie.IsEssential = true;
         options.Cookie.SameSite = SameSiteMode.None;
         options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
             ? CookieSecurePolicy.SameAsRequest
             : CookieSecurePolicy.Always;
         options.SlidingExpiration = true;
-        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.ExpireTimeSpan = TimeSpan.FromDays(30);
+        options.Cookie.MaxAge = TimeSpan.FromDays(30);
         options.Events.OnRedirectToLogin = context =>
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -113,6 +115,19 @@ else
 app.UseCors("Frontend");
 app.UseRateLimiter();
 app.UseMiddleware<CsrfProtectionMiddleware>();
+app.UseCookiePolicy(new CookiePolicyOptions
+{
+    MinimumSameSitePolicy = SameSiteMode.None,
+    Secure = CookieSecurePolicy.SameAsRequest,
+    OnAppendCookie = context =>
+    {
+        if (context.CookieOptions.Secure &&
+            !context.CookieOptions.Extensions.Contains("Partitioned"))
+        {
+            context.CookieOptions.Extensions.Add("Partitioned");
+        }
+    }
+});
 app.UseAuthentication();
 app.UseAuthorization();
 

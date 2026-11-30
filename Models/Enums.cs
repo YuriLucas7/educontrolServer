@@ -20,3 +20,9 @@ public enum StatusLancamento
     Aprovado,
     Devolvido
 }
+
+public enum TipoLancamento
+{
+    Avaliacao,
+    Frequencia
+}

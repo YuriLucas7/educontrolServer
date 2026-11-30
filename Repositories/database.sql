@@ -104,12 +104,14 @@ CREATE TABLE IF NOT EXISTS lancamentos
 (
     id uuid PRIMARY KEY,
     aluno_id uuid NOT NULL REFERENCES alunos (id) ON DELETE RESTRICT,
-    atividade_id uuid NOT NULL REFERENCES atividades (id) ON DELETE RESTRICT,
+    atividade_id uuid REFERENCES atividades (id) ON DELETE RESTRICT,
     turma_id uuid NOT NULL REFERENCES turmas (id) ON DELETE RESTRICT,
     disciplina varchar(80) NOT NULL,
     periodo varchar(50) NOT NULL,
-    nota numeric(5, 2) NOT NULL,
+    nota numeric(5, 2),
     faltas integer NOT NULL DEFAULT 0,
+    tipo varchar(20) NOT NULL DEFAULT 'Avaliacao',
+    data_aula date,
     status varchar(20) NOT NULL DEFAULT 'Rascunho',
     enviado_em timestamptz,
     justificativa varchar(500),
@@ -127,11 +129,32 @@ CREATE TABLE IF NOT EXISTS lancamentos
         CHECK (faltas >= 0),
     CONSTRAINT ck_lancamentos_status
         CHECK (status IN ('Rascunho', 'Pendente', 'Aprovado', 'Devolvido')),
-    UNIQUE (aluno_id, atividade_id, periodo)
+    CONSTRAINT ck_lancamentos_tipo
+        CHECK (tipo IN ('Avaliacao', 'Frequencia'))
 );
 
 CREATE INDEX IF NOT EXISTS ix_lancamentos_turma
     ON lancamentos (turma_id);
+
+-- Migração para bancos já existentes: separa notas de registros de frequência.
+ALTER TABLE lancamentos
+    ADD COLUMN IF NOT EXISTS tipo varchar(20) NOT NULL DEFAULT 'Avaliacao',
+    ADD COLUMN IF NOT EXISTS data_aula date;
+
+ALTER TABLE lancamentos
+    ALTER COLUMN atividade_id DROP NOT NULL,
+    ALTER COLUMN nota DROP NOT NULL;
+
+ALTER TABLE lancamentos
+    DROP CONSTRAINT IF EXISTS lancamentos_aluno_id_atividade_id_periodo_key;
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_lancamentos_avaliacao
+    ON lancamentos (aluno_id, atividade_id, periodo)
+    WHERE tipo = 'Avaliacao';
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_lancamentos_frequencia
+    ON lancamentos (aluno_id, turma_id, disciplina, data_aula)
+    WHERE tipo = 'Frequencia';
 
 CREATE TABLE IF NOT EXISTS recuperacoes
 (

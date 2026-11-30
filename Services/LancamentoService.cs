@@ -36,7 +36,9 @@ public sealed class LancamentoService(
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
         {
-            throw new ConflictException("O aluno já possui um lançamento para esta atividade e período.");
+            throw new ConflictException(item.Tipo == TipoLancamento.Frequencia
+                ? "A frequência deste aluno já foi registrada para a disciplina e data informadas."
+                : "O aluno já possui uma nota para esta avaliação e período.");
         }
 
         if (item.Status == StatusLancamento.Pendente)
@@ -127,11 +129,6 @@ public sealed class LancamentoService(
 
     private async Task<Lancamento> Build(Guid id, LancamentoRequisicao request, CurrentUser user, CancellationToken cancellationToken)
     {
-        if (request.Nota is < 0 or > 10)
-        {
-            AddError(nameof(request.Nota), "Informe uma nota entre 0 e 10.");
-        }
-
         if (request.Faltas < 0)
         {
             AddError(nameof(request.Faltas), "A quantidade de faltas não pode ser negativa.");
@@ -140,24 +137,55 @@ public sealed class LancamentoService(
         if (request.Status is not (StatusLancamento.Rascunho or StatusLancamento.Pendente))
             AddError(nameof(request.Status), "O professor pode salvar como rascunho ou enviar como pendente.");
         var aluno = await alunos.Obter(request.AlunoId, cancellationToken);
-        var atividade = await atividades.Obter(request.AtividadeId, cancellationToken);
 
         if (aluno is null)
         {
             AddError(nameof(request.AlunoId), "Aluno não encontrado.");
         }
 
-        if (atividade is null)
-        {
-            AddError(nameof(request.AtividadeId), "Atividade não encontrada.");
-        }
-
-        if (aluno is not null && atividade is not null && aluno.TurmaId != atividade.TurmaId)
-            AddError(nameof(request.AtividadeId), "A atividade e o aluno devem pertencer à mesma turma.");
-
         ThrowIfInvalid();
         await access.EnsureClass(user, aluno!.TurmaId, cancellationToken);
 
+        if (request.Tipo == TipoLancamento.Frequencia)
+        {
+            if (request.Faltas is < 1 or > 20)
+                AddError(nameof(request.Faltas), "Informe entre 1 e 20 faltas para a aula.");
+            if (request.DataAula is null)
+                AddError(nameof(request.DataAula), "Informe a data da aula.");
+            if (string.IsNullOrWhiteSpace(request.Disciplina) || request.Disciplina.Trim().Length > 80)
+                AddError(nameof(request.Disciplina), "Informe uma disciplina válida.");
+            if (string.IsNullOrWhiteSpace(request.Periodo) || request.Periodo.Trim().Length > 50)
+                AddError(nameof(request.Periodo), "Informe o período letivo.");
+
+            ThrowIfInvalid();
+            return new Lancamento
+            {
+                Id = id,
+                AlunoId = aluno.Id,
+                TurmaId = aluno.TurmaId,
+                Disciplina = request.Disciplina!.Trim(),
+                Periodo = request.Periodo!.Trim(),
+                Faltas = request.Faltas,
+                Tipo = TipoLancamento.Frequencia,
+                DataAula = request.DataAula,
+                Status = request.Status
+            };
+        }
+
+        if (request.Nota is null or < 0 or > 10)
+            AddError(nameof(request.Nota), "Informe uma nota entre 0 e 10.");
+        if (request.AtividadeId is null)
+            AddError(nameof(request.AtividadeId), "Selecione uma atividade.");
+
+        Atividade? atividade = request.AtividadeId is null
+            ? null
+            : await atividades.Obter(request.AtividadeId.Value, cancellationToken);
+        if (atividade is null)
+            AddError(nameof(request.AtividadeId), "Atividade não encontrada.");
+        if (atividade is not null && aluno.TurmaId != atividade.TurmaId)
+            AddError(nameof(request.AtividadeId), "A atividade e o aluno devem pertencer à mesma turma.");
+
+        ThrowIfInvalid();
         return new Lancamento
         {
             Id = id,
@@ -167,7 +195,8 @@ public sealed class LancamentoService(
             Disciplina = atividade.Disciplina,
             Periodo = atividade.Periodo,
             Nota = request.Nota,
-            Faltas = request.Faltas,
+            Faltas = 0,
+            Tipo = TipoLancamento.Avaliacao,
             Status = request.Status
         };
     }

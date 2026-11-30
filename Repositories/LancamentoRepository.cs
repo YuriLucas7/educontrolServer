@@ -1,5 +1,6 @@
 using EduControl.Server.Models;
 using Npgsql;
+using NpgsqlTypes;
 
 namespace EduControl.Server.Repositories;
 
@@ -11,13 +12,15 @@ public sealed class LancamentoRepository(Database database)
             l.aluno_id,
             al.nome,
             l.atividade_id,
-            at.titulo,
+            COALESCE(at.titulo, 'Registro de frequência'),
             l.turma_id,
             t.nome,
             l.disciplina,
             l.periodo,
             l.nota,
             l.faltas,
+            l.tipo,
+            l.data_aula,
             l.status,
             l.enviado_em,
             l.justificativa,
@@ -29,7 +32,7 @@ public sealed class LancamentoRepository(Database database)
             lancamentos AS l
         INNER JOIN
             alunos AS al ON al.id = l.aluno_id
-        INNER JOIN
+        LEFT JOIN
             atividades AS at ON at.id = l.atividade_id
         INNER JOIN
             turmas AS t ON t.id = l.turma_id
@@ -85,6 +88,8 @@ public sealed class LancamentoRepository(Database database)
                 periodo,
                 nota,
                 faltas,
+                tipo,
+                data_aula,
                 status,
                 enviado_em,
                 criado_por
@@ -99,6 +104,8 @@ public sealed class LancamentoRepository(Database database)
                 @periodo,
                 @nota,
                 @faltas,
+                @tipo,
+                @data_aula,
                 @status,
                 CASE
                     WHEN @status = 'Pendente' THEN now()
@@ -132,6 +139,8 @@ public sealed class LancamentoRepository(Database database)
                 periodo = @periodo,
                 nota = @nota,
                 faltas = @faltas,
+                tipo = @tipo,
+                data_aula = @data_aula,
                 status = @status,
                 enviado_em = CASE
                     WHEN @status = 'Pendente' THEN now()
@@ -273,12 +282,14 @@ public sealed class LancamentoRepository(Database database)
     {
         command.Parameters.AddWithValue("id", item.Id);
         command.Parameters.AddWithValue("aluno", item.AlunoId);
-        command.Parameters.AddWithValue("atividade", item.AtividadeId);
+        command.Parameters.Add("atividade", NpgsqlDbType.Uuid).Value = (object?)item.AtividadeId ?? DBNull.Value;
         command.Parameters.AddWithValue("turma", item.TurmaId);
         command.Parameters.AddWithValue("disciplina", item.Disciplina);
         command.Parameters.AddWithValue("periodo", item.Periodo);
-        command.Parameters.AddWithValue("nota", item.Nota);
+        command.Parameters.Add("nota", NpgsqlDbType.Numeric).Value = (object?)item.Nota ?? DBNull.Value;
         command.Parameters.AddWithValue("faltas", item.Faltas);
+        command.Parameters.AddWithValue("tipo", item.Tipo.ToString());
+        command.Parameters.Add("data_aula", NpgsqlDbType.Date).Value = (object?)item.DataAula ?? DBNull.Value;
         command.Parameters.AddWithValue("status", item.Status.ToString());
     }
 
