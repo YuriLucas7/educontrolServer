@@ -12,6 +12,9 @@ public sealed class AlunoService(
     AccessService access,
     AuditoriaRepository auditoria) : BaseService
 {
+    private static readonly HashSet<string> SexosValidos =
+        ["feminino", "masculino", "outro", "prefiro-nao-informar"];
+
     public async Task<List<Aluno>> Listar(CurrentUser user, CancellationToken cancellationToken = default) =>
         await repository.Listar(await access.VisibleClasses(user, cancellationToken), cancellationToken);
 
@@ -100,6 +103,16 @@ public sealed class AlunoService(
         if (request.DataNascimento > DateOnly.FromDateTime(DateTime.Today))
         {
             AddError(nameof(request.DataNascimento), "A data de nascimento não pode ser futura.");
+        }
+
+        if (request.Sexo is not null && !SexosValidos.Contains(request.Sexo))
+        {
+            AddError(nameof(request.Sexo), "Informe uma opção válida para sexo.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Cor) && request.Cor.Trim().Length > 30)
+        {
+            AddError(nameof(request.Cor), "A cor deve ter no máximo 30 caracteres.");
         }
 
         if (await turmas.Obter(request.TurmaId, cancellationToken) is null)

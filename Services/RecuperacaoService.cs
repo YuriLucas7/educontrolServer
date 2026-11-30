@@ -21,14 +21,14 @@ public sealed class RecuperacaoService(
             AddError(nameof(request.Nota), "Informe uma nota entre 0 e 10.");
         }
 
-        if (string.IsNullOrWhiteSpace(request.Disciplina))
+        if (string.IsNullOrWhiteSpace(request.Disciplina) || request.Disciplina.Trim().Length > 80)
         {
-            AddError(nameof(request.Disciplina), "Informe a disciplina.");
+            AddError(nameof(request.Disciplina), "Informe uma disciplina com até 80 caracteres.");
         }
 
-        if (string.IsNullOrWhiteSpace(request.Periodo))
+        if (string.IsNullOrWhiteSpace(request.Periodo) || request.Periodo.Trim().Length > 50)
         {
-            AddError(nameof(request.Periodo), "Informe o período.");
+            AddError(nameof(request.Periodo), "Informe um período com até 50 caracteres.");
         }
         var aluno = await alunos.Obter(request.AlunoId, cancellationToken);
 

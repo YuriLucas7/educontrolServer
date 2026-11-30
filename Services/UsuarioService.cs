@@ -13,6 +13,9 @@ public sealed class UsuarioService(
     IPasswordHasher<Usuario> passwordHasher,
     AuditoriaRepository auditoria) : BaseService
 {
+    private static readonly HashSet<string> SexosValidos =
+        ["feminino", "masculino", "nao-binario", "prefiro-nao-informar"];
+
     public async Task<List<UsuarioResposta>> Listar(CancellationToken cancellationToken = default)
     {
         var users = await repository.Listar(cancellationToken);
@@ -77,6 +80,11 @@ public sealed class UsuarioService(
         if (request.DataNascimento > DateOnly.FromDateTime(DateTime.Today))
         {
             AddError(nameof(request.DataNascimento), "A data de nascimento não pode ser futura.");
+        }
+
+        if (request.Sexo is not null && !SexosValidos.Contains(request.Sexo))
+        {
+            AddError(nameof(request.Sexo), "Informe uma opção válida para sexo.");
         }
 
         ThrowIfInvalid();

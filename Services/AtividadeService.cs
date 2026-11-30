@@ -103,9 +103,24 @@ public sealed class AtividadeService(
             AddError(nameof(request.Disciplina), "Informe uma disciplina válida.");
         }
 
-        if (string.IsNullOrWhiteSpace(request.Periodo))
+        if (string.IsNullOrWhiteSpace(request.Periodo) || request.Periodo.Trim().Length > 50)
         {
-            AddError(nameof(request.Periodo), "Informe o período letivo.");
+            AddError(nameof(request.Periodo), "Informe um período letivo com até 50 caracteres.");
+        }
+
+        if (request.Prazo == default)
+        {
+            AddError(nameof(request.Prazo), "Informe um prazo válido.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Icone) && request.Icone.Length > 12)
+        {
+            AddError(nameof(request.Icone), "O ícone deve ter no máximo 12 caracteres.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Tom) && request.Tom.Length > 30)
+        {
+            AddError(nameof(request.Tom), "O tom deve ter no máximo 30 caracteres.");
         }
 
         if (await turmas.Obter(request.TurmaId, cancellationToken) is null)
