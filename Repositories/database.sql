@@ -163,6 +163,25 @@ CREATE TABLE IF NOT EXISTS notificacoes
 CREATE INDEX IF NOT EXISTS ix_notificacoes_usuario
     ON notificacoes (usuario_id, criada_em DESC);
 
+CREATE TABLE IF NOT EXISTS solicitacoes_suporte
+(
+    id uuid PRIMARY KEY,
+    usuario_id uuid NOT NULL REFERENCES usuarios (id) ON DELETE CASCADE,
+    categoria varchar(50) NOT NULL,
+    motivo varchar(100) NOT NULL,
+    descricao varchar(1000) NOT NULL,
+    status varchar(20) NOT NULL DEFAULT 'Aberta',
+    resposta varchar(1000),
+    respondida_por uuid REFERENCES usuarios (id) ON DELETE SET NULL,
+    criada_em timestamptz NOT NULL DEFAULT now(),
+    atualizada_em timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT ck_solicitacoes_suporte_status
+        CHECK (status IN ('Aberta', 'Respondida', 'Fechada'))
+);
+
+CREATE INDEX IF NOT EXISTS ix_solicitacoes_suporte_usuario
+    ON solicitacoes_suporte (usuario_id, criada_em DESC);
+
 CREATE TABLE IF NOT EXISTS auditoria
 (
     id uuid PRIMARY KEY,

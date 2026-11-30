@@ -46,6 +46,7 @@ builder.Services.AddScoped<LancamentoRepository>();
 builder.Services.AddScoped<RecuperacaoRepository>();
 builder.Services.AddScoped<NotificacaoRepository>();
 builder.Services.AddScoped<AuditoriaRepository>();
+builder.Services.AddScoped<SolicitacaoSuporteRepository>();
 
 builder.Services.AddScoped<AccessService>();
 builder.Services.AddScoped<AuthService>();
@@ -55,6 +56,7 @@ builder.Services.AddScoped<AlunoService>();
 builder.Services.AddScoped<AtividadeService>();
 builder.Services.AddScoped<LancamentoService>();
 builder.Services.AddScoped<RecuperacaoService>();
+builder.Services.AddScoped<SolicitacaoSuporteService>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -124,6 +126,7 @@ app.MapAtividadeEndpoints();
 app.MapLancamentoEndpoints();
 app.MapRecuperacaoEndpoints();
 app.MapNotificacaoEndpoints();
+app.MapSolicitacaoSuporteEndpoints();
 
 await app.RunAsync();
 
