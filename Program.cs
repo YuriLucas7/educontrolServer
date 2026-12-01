@@ -101,6 +101,7 @@ builder.Services.AddRateLimiter(options => options.AddPolicy("login", context =>
         })));
 
 var app = builder.Build();
+await app.Services.GetRequiredService<Database>().MigrateAsync();
 app.UseForwardedHeaders();
 app.UseMiddleware<ApiExceptionMiddleware>();
 
